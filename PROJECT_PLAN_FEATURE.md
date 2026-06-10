@@ -6,7 +6,6 @@
 ## Features to add
 
 ### High Priority
-- **AI Tax Assistant** — Guide through French rental income declaration (2044, 2042), calculate net taxable income per property, identify applicable deductions, SCI-specific tax guidance, based on the French rental income tax regime, rules and thresholds.
 - **Bilan Comptable** — Generate annual accounting reports per owner/SCI: income statement, balance sheet, member distribution, exportable as PDF
 
 ### Medium Priority
@@ -45,6 +44,7 @@
 - **AI / LLM Integration** — Provider-agnostic (OpenAI/Anthropic/Mistral) via Vercel AI SDK v6, contextual chat assistant, lease analysis, letter drafting, document review, encrypted API key storage
 - **French Legal Update Engine** — RSS monitoring (service-public.fr, ANIL, INC), change detection via content hashing, LLM-powered analysis, approval workflow (detected→reviewed→approved→applied), manual update entry
 - **Reporting & Tax** — Annual income/charge reports per property, owner distribution reports, CSV export, dashboard KPIs, fiscal year management
+- **AI Tax Assistant** — Tax regime auto-detection (micro-foncier, réel, SCI), deduction optimization, per-owner net taxable breakdown with SCI member distributions, LLM-powered tax guidance via AI assistant, missing deduction alerts, regime comparison with savings calculation
 - **Dashboard** — Stats cards, financial overview, alerts (overdue rent, expiring docs, upcoming lease ends), recent activity
 - **Global Search** — Search across all entity types from topbar
 - **Settings** — App config, LLM provider/key/model, notification channel config, backup/restore, theme selection

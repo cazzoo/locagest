@@ -352,6 +352,17 @@ Info, Minor, Major, Critical
 - CSV export for tax filing (2044 format)
 - Fiscal year management with year selector
 
+### AI Tax Assistant
+- **Tax regime auto-detection**: Automatically detects micro-foncier (< 15 000 €), réel, SCI à l'IR, SCI à l'IS based on owner type and income
+- **Regime comparison**: Side-by-side comparison of micro-foncier (30% abattement) vs réel (actual charges) with optimal choice highlighted
+- **Per-owner breakdown**: Net taxable income per owner with ownership percentage calculations
+- **SCI member distributions**: Per-member share of income, charges, and net taxable for SCI owners
+- **Missing deduction detection**: Alerts when deductible charge categories (taxe foncière, insurance, management fees, etc.) have no entries
+- **Optimization suggestions**: Priority-ranked recommendations for regime changes, missing deductions, SCI rebalancing
+- **Dedicated dashboard**: `/tax` page with summary cards, owner expandable cards, per-property tables, SCI distribution tables
+- **AI integration**: `get_tax_summary` tool in AI assistant provides full fiscal context — ask the AI about your tax situation and get data-driven answers
+- **API**: `GET /api/v1/tax/optimization?year=YYYY` returns full optimization report
+
 ### Dashboard Widgets
 - Stats cards: total properties, active leases, monthly revenue, occupancy rate
 - Category breakdown charts for charges
