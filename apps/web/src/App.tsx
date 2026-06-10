@@ -24,6 +24,7 @@ import { PropertyListPage } from './routes/properties/index.tsx'
 import { RentDashboardPage } from './routes/rent/index.tsx'
 import { ReportsPage } from './routes/reports/index.tsx'
 import { SettingsPage } from './routes/settings/index.tsx'
+import { TaxAssistantPage } from './routes/tax/index.tsx'
 import { TenantDetailPage } from './routes/tenants/$id.tsx'
 import { TenantListPage } from './routes/tenants/index.tsx'
 
@@ -65,6 +66,7 @@ export function App(): React.ReactElement {
                 <Route path="reports" element={<ReportsPage />} />
                 <Route path="ai" element={<AiAssistantPage />} />
                 <Route path="settings" element={<SettingsPage />} />
+                <Route path="tax" element={<TaxAssistantPage />} />
               </Route>
             </Route>
           </Routes>

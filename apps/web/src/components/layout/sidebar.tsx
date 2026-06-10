@@ -28,6 +28,7 @@ const NAV_ITEMS = [
   { to: '/legal', label: 'Réglementation', icon: Scale },
   { to: '/ai', label: 'Assistant IA', icon: Brain },
   { to: '/reports', label: 'Rapports', icon: BarChart3 },
+  { to: '/tax', label: 'Assistant fiscal', icon: TrendingUp },
   { to: '/owners', label: 'Propriétaires', icon: Users },
   { to: '/settings', label: 'Paramètres', icon: Settings },
 ] as const
