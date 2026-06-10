@@ -66,9 +66,6 @@ export type AiConversation = z.infer<typeof aiConversationSchema>
 
 export const aiConversationCreateSchema = z.object({
   title: z.string().min(1).max(200).optional(),
-  contextType: aiContextTypeSchema.optional(),
-  contextEntityType: z.string().max(50).optional(),
-  contextEntityId: z.string().max(50).optional(),
 })
 export type AiConversationCreate = z.infer<typeof aiConversationCreateSchema>
 
@@ -79,6 +76,33 @@ export const aiChatRequestSchema = z.object({
   message: z.string().min(1).max(8000),
 })
 export type AiChatRequest = z.infer<typeof aiChatRequestSchema>
+
+export const AI_ACTION_TOOLS = [
+  'apply_rent_indexation',
+  'draft_letter',
+  'mark_rent_paid',
+  'schedule_notification',
+] as const
+export type AiActionTool = (typeof AI_ACTION_TOOLS)[number]
+
+export const aiActionConfirmSchema = z.object({
+  actionId: z.string(),
+  approved: z.boolean(),
+})
+export type AiActionConfirm = z.infer<typeof aiActionConfirmSchema>
+
+export const aiPendingActionSchema = z.object({
+  id: z.string(),
+  conversationId: z.string(),
+  toolName: z.string(),
+  toolArgs: z.string(),
+  description: z.string(),
+  status: z.enum(['pending', 'approved', 'rejected', 'executed', 'failed']),
+  result: z.string().nullable(),
+  createdAt: z.date(),
+  resolvedAt: z.date().nullable(),
+})
+export type AiPendingAction = z.infer<typeof aiPendingActionSchema>
 
 // ─── USE CASE REQUESTS ─────────────────────────────────────────
 
@@ -137,3 +161,33 @@ export const LLM_SETTINGS_KEYS = {
   temperature: 'llm_temperature',
   maxTokens: 'llm_max_tokens',
 } as const
+
+// ─── MODEL PRICING (USD per 1M tokens, flat rate) ────────────
+// Prices are approximate blended rates (input+output average).
+// Source: provider pricing pages as of 2025.
+
+export const MODEL_PRICING: Record<string, number> = {
+  // OpenAI
+  'gpt-4o-mini': 0.15,
+  'gpt-4o': 2.5,
+  'gpt-4.1-mini': 0.4,
+  'gpt-4.1': 2.0,
+  'gpt-4.1-nano': 0.1,
+  // Anthropic
+  'claude-3-5-haiku-latest': 0.8,
+  'claude-3.5-haiku-latest': 0.8,
+  'claude-sonnet-4-20250514': 3.0,
+  'claude-haiku-4-20250414': 0.8,
+  // Mistral
+  'mistral-small-latest': 0.2,
+  'mistral-medium-latest': 0.7,
+  'mistral-large-latest': 2.0,
+  'open-mistral-nemo': 0.12,
+  'open-codestral-mamba': 0.15,
+}
+
+/** Estimate cost in USD for a given token count and model. */
+export function estimateCost(tokens: number, model: string): number {
+  const pricePerMillion = MODEL_PRICING[model] ?? 0.5 // fallback 0.50$/1M
+  return (tokens / 1_000_000) * pricePerMillion
+}
