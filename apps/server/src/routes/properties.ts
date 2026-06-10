@@ -58,23 +58,18 @@ const addOwnerSchema = z.object({
   isPrimary: z.boolean().default(false),
 })
 
-propertiesRoutes.post(
-  '/:id/owners',
-  requireAuth,
-  zValidator('json', addOwnerSchema),
-  async (c) => {
-    const propertyId = c.req.param('id')
-    const input = c.req.valid('json')
-    const property = await propertyService.addPropertyOwner(propertyId, input)
-    if (!property) {
-      return c.json(
-        { ok: false, error: { code: 'NOT_FOUND', message: 'Propriété introuvable' } },
-        404,
-      )
-    }
-    return c.json({ ok: true, data: property }, 201)
-  },
-)
+propertiesRoutes.post('/:id/owners', requireAuth, zValidator('json', addOwnerSchema), async (c) => {
+  const propertyId = c.req.param('id')
+  const input = c.req.valid('json')
+  const property = await propertyService.addPropertyOwner(propertyId, input)
+  if (!property) {
+    return c.json(
+      { ok: false, error: { code: 'NOT_FOUND', message: 'Propriété introuvable' } },
+      404,
+    )
+  }
+  return c.json({ ok: true, data: property }, 201)
+})
 
 propertiesRoutes.delete('/:id/owners/:ownerId', requireAuth, async (c) => {
   const propertyId = c.req.param('id')

@@ -9,6 +9,7 @@ import {
   inventoryAttachments,
   inventoryItems,
   inventoryRooms,
+  irlHistory,
   leaseDocuments,
   leases,
   legalUpdates,
@@ -2108,6 +2109,38 @@ async function seedDocumentImportJobs(db: ReturnType<typeof getDb>) {
   ])
 }
 
+// ─── IRL HISTORY ──────────────────────────────────────────────────────────────
+
+async function seedIrlHistory(db: ReturnType<typeof getDb>): Promise<void> {
+  const existing = await db.select({ count: sql<number>`count(*)` }).from(irlHistory)
+  if (existing[0].count > 0) return
+
+  const irlValues: Array<{ quarter: string; value: number }> = [
+    { quarter: '2026_T1', value: 146.6 },
+    { quarter: '2025_T4', value: 145.78 },
+    { quarter: '2025_T3', value: 145.77 },
+    { quarter: '2025_T2', value: 146.68 },
+    { quarter: '2025_T1', value: 145.47 },
+    { quarter: '2024_T4', value: 144.64 },
+    { quarter: '2024_T3', value: 144.51 },
+    { quarter: '2024_T2', value: 145.17 },
+    { quarter: '2024_T1', value: 143.46 },
+    { quarter: '2023_T4', value: 142.06 },
+    { quarter: '2023_T3', value: 141.03 },
+    { quarter: '2023_T2', value: 140.59 },
+    { quarter: '2023_T1', value: 138.61 },
+  ]
+
+  await db.insert(irlHistory).values(
+    irlValues.map((v) => ({
+      quarter: v.quarter,
+      value: v.value,
+      source: 'insee' as const,
+      fetchedAt: ts(1),
+    })),
+  )
+}
+
 // ─── MAIN SEED FUNCTION ───────────────────────────────────────────────────────
 
 export async function runSeed(): Promise<{ seeded: string[]; skipped: string[] }> {
@@ -2126,6 +2159,7 @@ export async function runSeed(): Promise<{ seeded: string[]; skipped: string[] }
     { name: 'owners', fn: async () => seedOwners(db) },
     { name: 'notifications_config', fn: async () => seedNotifications(db) },
     { name: 'legal_updates', fn: async () => seedLegalUpdates(db) },
+    { name: 'irl_history', fn: async () => seedIrlHistory(db) },
   ]
 
   // Phase 1: independent sections
@@ -2142,7 +2176,9 @@ export async function runSeed(): Promise<{ seeded: string[]; skipped: string[] }
               ? owners
               : s.name === 'notifications_config'
                 ? notificationConfig
-                : legalUpdates,
+                : s.name === 'irl_history'
+                  ? irlHistory
+                  : legalUpdates,
       )
     phase1Results[s.name] = await s.fn()
     const [after] = await db
@@ -2156,7 +2192,9 @@ export async function runSeed(): Promise<{ seeded: string[]; skipped: string[] }
               ? owners
               : s.name === 'notifications_config'
                 ? notificationConfig
-                : legalUpdates,
+                : s.name === 'irl_history'
+                  ? irlHistory
+                  : legalUpdates,
       )
     if (after.count > before.count) {
       seeded.push(s.name)

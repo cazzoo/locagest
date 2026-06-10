@@ -15,18 +15,24 @@ export async function listProperties() {
     ownerMap.set(po.propertyId, list)
   }
 
-  const ownerNames = await db.select({
-    id: owners.id,
-    name: owners.name,
-    type: owners.type,
-  }).from(owners)
+  const ownerNames = await db
+    .select({
+      id: owners.id,
+      name: owners.name,
+      type: owners.type,
+    })
+    .from(owners)
   const ownerNameMap = new Map(ownerNames.map((o) => [o.id, o]))
 
   return allProperties.map((p) => ({
     ...p,
     owners: (ownerMap.get(p.id) ?? []).map((po) => ({
       ...po,
-      owner: ownerNameMap.get(po.ownerId) ?? { id: po.ownerId, name: 'Inconnu', type: 'individual' },
+      owner: ownerNameMap.get(po.ownerId) ?? {
+        id: po.ownerId,
+        name: 'Inconnu',
+        type: 'individual',
+      },
     })),
   }))
 }
@@ -63,14 +69,17 @@ export async function getProperty(id: string) {
     .filter((row) => row.ownerType === 'sci' || row.ownerType === 'indivision')
     .map((row) => row.ownerId)
 
-  let membersBySciId: Record<string, Array<{
-    id: string
-    sciId: string
-    memberName: string
-    memberType: string
-    partsSociales: number | null
-    ownershipPct: number | null
-  }>> = {}
+  let membersBySciId: Record<
+    string,
+    Array<{
+      id: string
+      sciId: string
+      memberName: string
+      memberType: string
+      partsSociales: number | null
+      ownershipPct: number | null
+    }>
+  > = {}
   if (sciOwnerIds.length > 0) {
     const allMembers = await db.select().from(sciMembers)
     membersBySciId = Object.groupBy(

@@ -1,4 +1,5 @@
 import { detectExpiringDocuments } from './documents.ts'
+import { fetchIrlFromInsee, syncIrlToDb } from './irl-fetcher.ts'
 import { checkAndNotifyRentRevisions } from './irl-revision.ts'
 import { runAllChecks } from './notifications.ts'
 import { getSetting, setSetting } from './settings.ts'
@@ -12,13 +13,15 @@ export interface SchedulerResult {
   leaseEvents: number
   rentRevisions: number
   documentsMarkedExpired: number
+  irlSynced: number
 }
 
 export async function runScheduledChecks(): Promise<SchedulerResult> {
-  const [notifs, revisions, expiredDocs] = await Promise.all([
+  const [notifs, revisions, expiredDocs, irlSynced] = await Promise.all([
     runAllChecks(),
     safeRun(checkAndNotifyRentRevisions),
     safeRun(() => detectExpiringDocuments()),
+    safeRun(syncIrlFromInsee),
   ])
 
   const result: SchedulerResult = {
@@ -27,10 +30,20 @@ export async function runScheduledChecks(): Promise<SchedulerResult> {
     leaseEvents: notifs.leaseEvents,
     rentRevisions: revisions,
     documentsMarkedExpired: expiredDocs.length ?? 0,
+    irlSynced,
   }
 
   await setSetting(SCHEDULER_KEY, new Date().toISOString())
   return result
+}
+
+async function syncIrlFromInsee(): Promise<number> {
+  try {
+    const entries = await fetchIrlFromInsee()
+    return await syncIrlToDb(entries)
+  } catch {
+    return 0
+  }
 }
 
 export async function runAutoRenewal(): Promise<number> {

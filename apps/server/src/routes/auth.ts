@@ -200,9 +200,24 @@ auth.post('/dev-seed', async (c) => {
       seeded: result.seeded,
       skipped: result.skipped,
       users: [
-        { email: 'admin@locagest.fr', name: 'Admin LocaGest', role: 'admin', password: 'Test1234!' },
-        { email: 'manager@locagest.fr', name: 'Marie Dupont', role: 'manager', password: 'Test1234!' },
-        { email: 'viewer@locagest.fr', name: 'Jean Observateur', role: 'viewer', password: 'Test1234!' },
+        {
+          email: 'admin@locagest.fr',
+          name: 'Admin LocaGest',
+          role: 'admin',
+          password: 'Test1234!',
+        },
+        {
+          email: 'manager@locagest.fr',
+          name: 'Marie Dupont',
+          role: 'manager',
+          password: 'Test1234!',
+        },
+        {
+          email: 'viewer@locagest.fr',
+          name: 'Jean Observateur',
+          role: 'viewer',
+          password: 'Test1234!',
+        },
       ],
     },
   })
