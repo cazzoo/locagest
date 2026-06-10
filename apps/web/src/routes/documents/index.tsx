@@ -6,12 +6,29 @@ import {
   type Document,
   documentCreateSchema,
   type Lease,
+  leaseCreateSchema,
   type Owner,
+  ownerCreateSchema,
   type Property,
+  propertyCreateSchema,
   type Tenant,
+  tenantCreateSchema,
 } from '@locagest/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Download, FileText, Plus, RefreshCw, Send, Trash2, Upload, Wand2 } from 'lucide-react'
+import {
+  Building2,
+  Check,
+  Download,
+  FileText,
+  Plus,
+  RefreshCw,
+  Send,
+  Trash2,
+  Upload,
+  User,
+  Wand2,
+  X,
+} from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { type SubmitHandler, useForm } from 'react-hook-form'
 import { Link } from 'react-router'
@@ -1213,6 +1230,12 @@ function ImportDocumentModal({
         onBack={() => setSelectedJob(null)}
         isConfirming={confirmMutation.isPending}
         confirmError={confirmMutation.error instanceof Error ? confirmMutation.error.message : null}
+        onEntitiesChanged={() => {
+          queryClient.invalidateQueries({ queryKey: ['owners'] })
+          queryClient.invalidateQueries({ queryKey: ['properties'] })
+          queryClient.invalidateQueries({ queryKey: ['tenants'] })
+          queryClient.invalidateQueries({ queryKey: ['leases'] })
+        }}
       />
     )
   }
@@ -1360,6 +1383,569 @@ function ImportDocumentModal({
   )
 }
 
+
+interface ExtractedResource {
+  type: 'document' | 'property' | 'owner' | 'tenant' | 'lease' | 'amount' | 'date'
+  label: string
+  value: string
+  matchedId: string | null
+  matchedLabel: string | null
+  icon: React.ReactElement
+}
+
+function buildExtractedResources(
+  parsed: Record<string, unknown>,
+  job: ImportJob,
+  owners: Owner[],
+  properties: Property[],
+  tenants: Tenant[],
+  leases: Lease[],
+  propertyMap: Map<string, Property>,
+  tenantMap: Map<string, Tenant>,
+): ExtractedResource[] {
+  const resources: ExtractedResource[] = []
+  const data = parsed['extracted_data'] as Record<string, unknown> | undefined
+
+  resources.push({
+    type: 'document',
+    label: 'Document',
+    value: [
+      job.detectedType && `Type : ${job.detectedType}`,
+      job.detectedCategory && `Catégorie : ${DOCUMENT_CATEGORY_LABELS[job.detectedCategory] ?? job.detectedCategory}`,
+      job.suggestedLabel && `Libellé : ${job.suggestedLabel}`,
+      job.suggestedExpiryDate && `Expiration : ${formatDate(new Date(job.suggestedExpiryDate))}`,
+    ]
+      .filter(Boolean)
+      .join(' · '),
+    matchedId: null,
+    matchedLabel: null,
+    icon: <FileText className="w-5 h-5" />,
+  })
+
+  const address = data?.['address'] as string | undefined
+  const propHint = data?.['property_name_hint'] as string | undefined
+  const propMatch = matchProperty(propHint, address, properties)
+  resources.push({
+    type: 'property',
+    label: 'Propriété',
+    value: [propHint, address].filter(Boolean).join(' — ') || 'Non identifiée',
+    matchedId: propMatch?.id ?? null,
+    matchedLabel: propMatch ? propMatch.name : null,
+    icon: <Building2 className="w-5 h-5" />,
+  })
+
+  const ownerHint = data?.['owner_name_hint'] as string | undefined
+  const ownerMatch = matchOwner(ownerHint, owners)
+  resources.push({
+    type: 'owner',
+    label: 'Propriétaire',
+    value: ownerHint ?? 'Non identifié',
+    matchedId: ownerMatch?.id ?? null,
+    matchedLabel: ownerMatch ? ownerMatch.name : null,
+    icon: <User className="w-5 h-5" />,
+  })
+
+  const tenantHint = data?.['tenant_name_hint'] as string | undefined
+  const tenantMatch = matchTenant(tenantHint, tenants)
+  resources.push({
+    type: 'tenant',
+    label: 'Locataire',
+    value: tenantHint ?? 'Non identifié',
+    matchedId: tenantMatch?.id ?? null,
+    matchedLabel: tenantMatch ? `${tenantMatch.firstName} ${tenantMatch.lastName}` : null,
+    icon: <User className="w-5 h-5" />,
+  })
+
+  const leaseMatch = matchLease(
+    job.suggestedEntityId,
+    job.suggestedEntityType,
+    tenantMatch?.id ?? null,
+    leases,
+    propertyMap,
+    tenantMap,
+  )
+  resources.push({
+    type: 'lease',
+    label: 'Bail',
+    value: leaseMatch
+      ? formatLeaseLabel(leaseMatch, propertyMap, tenantMap)
+      : 'Aucun bail correspondant',
+    matchedId: leaseMatch?.id ?? null,
+    matchedLabel: leaseMatch ? formatLeaseLabel(leaseMatch, propertyMap, tenantMap) : null,
+    icon: <FileText className="w-5 h-5" />,
+  })
+
+  const amounts = data?.['amounts'] as Array<{ description: string; value_cents: number }> | undefined
+  if (amounts && amounts.length > 0) {
+    const amountStr = amounts
+      .map((a) => `${a.description} : ${(a.value_cents / 100).toFixed(2)} €`)
+      .join(' · ')
+    resources.push({
+      type: 'amount',
+      label: 'Montants',
+      value: amountStr,
+      matchedId: null,
+      matchedLabel: null,
+      icon: <span className="text-lg font-bold">€</span>,
+    })
+  }
+
+  const dates = data?.['dates'] as string[] | undefined
+  if (dates && dates.length > 0) {
+    resources.push({
+      type: 'date',
+      label: 'Dates clés',
+      value: dates.join(' · '),
+      matchedId: null,
+      matchedLabel: null,
+      icon: <span className="text-lg">📅</span>,
+    })
+  }
+
+  return resources
+}
+
+function matchProperty(
+  hint: string | undefined,
+  address: string | undefined,
+  properties: Property[],
+): Property | null {
+  const search = [hint, address].filter((v): v is string => v != null)
+  for (const s of search) {
+    const lower = s.toLowerCase()
+    const match = properties.find(
+      (p) => p.name.toLowerCase().includes(lower) || p.address.toLowerCase().includes(lower),
+    )
+    if (match) return match
+  }
+  return null
+}
+
+function matchOwner(hint: string | undefined, owners: Owner[]): Owner | null {
+  if (!hint) return null
+  const lower = hint.toLowerCase()
+  return owners.find((o) => o.name.toLowerCase().includes(lower)) ?? null
+}
+
+function matchTenant(hint: string | undefined, tenants: Tenant[]): Tenant | null {
+  if (!hint) return null
+  const lower = hint.toLowerCase()
+  return tenants.find((t) => `${t.firstName} ${t.lastName}`.toLowerCase().includes(lower)) ?? null
+}
+
+function matchLease(
+  suggestedId: string | null,
+  suggestedType: string | null,
+  tenantId: string | null,
+  leases: Lease[],
+  propertyMap: Map<string, Property>,
+  tenantMap: Map<string, Tenant>,
+): Lease | null {
+  // If AI directly matched a lease
+  if (suggestedType === 'lease' && suggestedId) {
+    const found = leases.find((l) => l.id === suggestedId)
+    if (found) return found
+  }
+  // Match via tenant
+  if (tenantId) {
+    const found = leases.find((l) => l.tenantId === tenantId)
+    if (found) return found
+  }
+  return null
+}
+
+function formatLeaseLabel(
+  lease: Lease,
+  propertyMap: Map<string, Property>,
+  tenantMap: Map<string, Tenant>,
+): string {
+  const ref = lease.leaseRef ? `${lease.leaseRef} — ` : ''
+  const prop = propertyMap.get(lease.propertyId)
+  const tenant = tenantMap.get(lease.tenantId)
+  const propLabel = prop?.name ?? 'Propriété ?'
+  const tenantLabel = tenant ? `${tenant.firstName} ${tenant.lastName}` : 'Locataire ?'
+  return `${ref}${propLabel} — ${tenantLabel}`
+}
+
+type ResourceMode = 'existing' | 'create'
+
+function parseFrenchAddress(
+  raw: string | undefined,
+): { street: string; postalCode: string; city: string } {
+  if (!raw) return { street: '', postalCode: '', city: '' }
+  const match = raw.match(/^(.*?)\s+(\d{5})\s+(.+)$/s)
+  if (match && match[1] != null && match[2] != null && match[3] != null) {
+    return { street: match[1].trim(), postalCode: match[2], city: match[3].trim() }
+  }
+  return { street: raw, postalCode: '', city: '' }
+}
+
+function splitNameHint(
+  hint: string | undefined,
+): { firstName: string; lastName: string } {
+  if (!hint) return { firstName: '', lastName: '' }
+  const parts = hint.trim().split(/\s+/)
+  const first = parts[0]
+  if (parts.length === 1 || first == null) return { firstName: '', lastName: first ?? '' }
+  return { firstName: first, lastName: parts.slice(1).join(' ') }
+}
+
+
+function CreateOwnerForm({
+  parsed,
+  onCreated,
+}: {
+  parsed: Record<string, unknown>
+  onCreated: (id: string) => void
+}): React.ReactElement {
+  const data = parsed['extracted_data'] as Record<string, unknown> | undefined
+  const nameHint = data?.['owner_name_hint'] as string | undefined
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(ownerCreateSchema),
+    defaultValues: {
+      type: 'individual' as const,
+      name: nameHint ?? '',
+    },
+  })
+
+  const mutation = useMutation({
+    mutationFn: (values: Record<string, unknown>) =>
+      unwrap(api.post<Owner>('/api/v1/owners', values)),
+    onSuccess: (owner) => onCreated(owner.id),
+  })
+
+  return (
+    <form
+      className="mt-2 space-y-2"
+      onSubmit={handleSubmit((v) => mutation.mutate(v))}
+    >
+      <div className="flex gap-2 items-start">
+        <select className="select select-bordered select-xs" {...register('type')}>
+          <option value="individual">Particulier</option>
+          <option value="sci">SCI</option>
+          <option value="indivision">Indivision</option>
+          <option value="company">Société</option>
+        </select>
+        <div className="flex-1">
+          <input
+            type="text"
+            placeholder="Nom *"
+            className="input input-bordered input-xs w-full"
+            {...register('name')}
+          />
+          {errors.name && (
+            <span className="text-error text-xs">{errors.name.message as string}</span>
+          )}
+        </div>
+      </div>
+      {mutation.isError && (
+        <p className="text-error text-xs">
+          {mutation.error instanceof Error ? mutation.error.message : 'Erreur de création'}
+        </p>
+      )}
+      <button
+        type="submit"
+        className="btn btn-primary btn-xs"
+        disabled={mutation.isPending}
+      >
+        {mutation.isPending && <span className="loading loading-spinner loading-xs" />}
+        <Plus className="w-3 h-3" />
+        Créer
+      </button>
+    </form>
+  )
+}
+
+function CreatePropertyForm({
+  parsed,
+  onCreated,
+}: {
+  parsed: Record<string, unknown>
+  onCreated: (id: string) => void
+}): React.ReactElement {
+  const data = parsed['extracted_data'] as Record<string, unknown> | undefined
+  const propHint = data?.['property_name_hint'] as string | undefined
+  const rawAddress = data?.['address'] as string | undefined
+  const { street, postalCode, city } = parseFrenchAddress(rawAddress)
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(propertyCreateSchema),
+    defaultValues: {
+      name: propHint ?? '',
+      address: (street || rawAddress) ?? '',
+      city,
+      postalCode,
+      type: 'apartment' as const,
+      country: 'FR',
+    },
+  })
+
+  const mutation = useMutation({
+    mutationFn: (values: Record<string, unknown>) =>
+      unwrap(api.post<Property>('/api/v1/properties', values)),
+    onSuccess: (property) => onCreated(property.id),
+  })
+
+  return (
+    <form
+      className="mt-2 space-y-2"
+      onSubmit={handleSubmit((v) => mutation.mutate(v))}
+    >
+      <div className="grid grid-cols-2 gap-2">
+        <div>
+          <input
+            type="text"
+            placeholder="Nom *"
+            className="input input-bordered input-xs w-full"
+            {...register('name')}
+          />
+          {errors.name && (
+            <span className="text-error text-xs">{errors.name.message as string}</span>
+          )}
+        </div>
+        <div>
+          <select className="select select-bordered select-xs w-full" {...register('type')}>
+            <option value="apartment">Appartement</option>
+            <option value="house">Maison</option>
+            <option value="garage">Garage</option>
+            <option value="parking">Parking</option>
+            <option value="commercial">Commercial</option>
+          </select>
+        </div>
+      </div>
+      <input
+        type="text"
+        placeholder="Adresse *"
+        className="input input-bordered input-xs w-full"
+        {...register('address')}
+      />
+      {errors.address && (
+        <span className="text-error text-xs">{errors.address.message as string}</span>
+      )}
+      <div className="grid grid-cols-3 gap-2">
+        <input
+          type="text"
+          placeholder="Code postal *"
+          className="input input-bordered input-xs"
+          {...register('postalCode')}
+        />
+        <input
+          type="text"
+          placeholder="Ville *"
+          className="input input-bordered input-xs col-span-2"
+          {...register('city')}
+        />
+      </div>
+      {(errors.postalCode || errors.city) && (
+        <span className="text-error text-xs">
+          {[errors.postalCode?.message, errors.city?.message].filter(Boolean).join(' · ')}
+        </span>
+      )}
+      {mutation.isError && (
+        <p className="text-error text-xs">
+          {mutation.error instanceof Error ? mutation.error.message : 'Erreur de création'}
+        </p>
+      )}
+      <button
+        type="submit"
+        className="btn btn-primary btn-xs"
+        disabled={mutation.isPending}
+      >
+        {mutation.isPending && <span className="loading loading-spinner loading-xs" />}
+        <Plus className="w-3 h-3" />
+        Créer
+      </button>
+    </form>
+  )
+}
+
+function CreateTenantForm({
+  parsed,
+  onCreated,
+}: {
+  parsed: Record<string, unknown>
+  onCreated: (id: string) => void
+}): React.ReactElement {
+  const data = parsed['extracted_data'] as Record<string, unknown> | undefined
+  const tenantHint = data?.['tenant_name_hint'] as string | undefined
+  const { firstName, lastName } = splitNameHint(tenantHint)
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(tenantCreateSchema),
+    defaultValues: {
+      firstName,
+      lastName,
+      email: '',
+    },
+  })
+
+  const mutation = useMutation({
+    mutationFn: (values: Record<string, unknown>) =>
+      unwrap(api.post<Tenant>('/api/v1/tenants', values)),
+    onSuccess: (tenant) => onCreated(tenant.id),
+  })
+
+  return (
+    <form
+      className="mt-2 space-y-2"
+      onSubmit={handleSubmit((v) => mutation.mutate(v))}
+    >
+      <div className="grid grid-cols-2 gap-2">
+        <div>
+          <input
+            type="text"
+            placeholder="Prénom *"
+            className="input input-bordered input-xs w-full"
+            {...register('firstName')}
+          />
+          {errors.firstName && (
+            <span className="text-error text-xs">{errors.firstName.message as string}</span>
+          )}
+        </div>
+        <div>
+          <input
+            type="text"
+            placeholder="Nom *"
+            className="input input-bordered input-xs w-full"
+            {...register('lastName')}
+          />
+          {errors.lastName && (
+            <span className="text-error text-xs">{errors.lastName.message as string}</span>
+          )}
+        </div>
+      </div>
+      <input
+        type="email"
+        placeholder="Email *"
+        className="input input-bordered input-xs w-full"
+        {...register('email')}
+      />
+      {errors.email && (
+        <span className="text-error text-xs">{errors.email.message as string}</span>
+      )}
+      {mutation.isError && (
+        <p className="text-error text-xs">
+          {mutation.error instanceof Error ? mutation.error.message : 'Erreur de création'}
+        </p>
+      )}
+      <button
+        type="submit"
+        className="btn btn-primary btn-xs"
+        disabled={mutation.isPending}
+      >
+        {mutation.isPending && <span className="loading loading-spinner loading-xs" />}
+        <Plus className="w-3 h-3" />
+        Créer
+      </button>
+    </form>
+  )
+}
+
+function CreateLeaseForm({
+  parsed,
+  propertyId,
+  tenantId,
+  onCreated,
+}: {
+  parsed: Record<string, unknown>
+  propertyId: string
+  tenantId: string
+  onCreated: (id: string) => void
+}): React.ReactElement {
+  const data = parsed['extracted_data'] as Record<string, unknown> | undefined
+  const amounts = data?.['amounts'] as Array<{ description: string; value_cents: number }> | undefined
+  const rentAmount = amounts?.find(
+    (a) =>
+      a.description.toLowerCase().includes('loyer') || a.description.toLowerCase().includes('rent'),
+  )
+  const dates = data?.['dates'] as string[] | undefined
+  const startDateHint = dates?.[0]
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(leaseCreateSchema),
+    defaultValues: {
+      propertyId,
+      tenantId,
+      type: 'residential' as const,
+      startDate: startDateHint ? new Date(`${startDateHint}T00:00:00`) : new Date(),
+      rentAmount: rentAmount?.value_cents ?? 0,
+      chargesAmount: 0,
+      paymentDay: 1,
+    },
+  })
+
+  const mutation = useMutation({
+    mutationFn: (values: Record<string, unknown>) =>
+      unwrap(api.post<Lease>('/api/v1/leases', values)),
+    onSuccess: (lease) => onCreated(lease.id),
+  })
+
+  return (
+    <form
+      className="mt-2 space-y-2"
+      onSubmit={handleSubmit((v) => mutation.mutate(v))}
+    >
+      <div className="grid grid-cols-2 gap-2">
+        <div>
+          <label className="text-xs text-base-content/60">Début</label>
+          <input
+            type="date"
+            className="input input-bordered input-xs w-full"
+            {...register('startDate', {
+              setValueAs: (v: string) => (v ? new Date(`${v}T00:00:00`) : new Date()),
+            })}
+          />
+          {errors.startDate && (
+            <span className="text-error text-xs">{errors.startDate.message as string}</span>
+          )}
+        </div>
+        <div>
+          <label className="text-xs text-base-content/60">Loyer (ctes)</label>
+          <input
+            type="number"
+            className="input input-bordered input-xs w-full"
+            {...register('rentAmount', { valueAsNumber: true })}
+          />
+          {errors.rentAmount && (
+            <span className="text-error text-xs">{errors.rentAmount.message as string}</span>
+          )}
+        </div>
+      </div>
+      {mutation.isError && (
+        <p className="text-error text-xs">
+          {mutation.error instanceof Error ? mutation.error.message : 'Erreur de création'}
+        </p>
+      )}
+      <button
+        type="submit"
+        className="btn btn-primary btn-xs"
+        disabled={mutation.isPending}
+      >
+        {mutation.isPending && <span className="loading loading-spinner loading-xs" />}
+        <Plus className="w-3 h-3" />
+        Créer
+      </button>
+    </form>
+  )
+}
+
 function ImportConfirmPanel({
   job,
   owners,
@@ -1372,6 +1958,7 @@ function ImportConfirmPanel({
   onBack,
   isConfirming,
   confirmError,
+  onEntitiesChanged,
 }: {
   job: ImportJob
   owners: Owner[]
@@ -1390,6 +1977,7 @@ function ImportConfirmPanel({
   onBack: () => void
   isConfirming: boolean
   confirmError: string | null
+  onEntitiesChanged: () => void
 }): React.ReactElement {
   const parsed = useMemo(() => {
     try {
@@ -1399,55 +1987,113 @@ function ImportConfirmPanel({
     }
   }, [job.extractedData])
 
-  const {
-    register,
-    handleSubmit,
-    watch,
-    setValue,
-    formState: { errors },
-  } = useForm({
-    resolver: zodResolver(
-      z.object({
-        entityType: z.enum(['tenant', 'property', 'lease', 'owner']),
-        entityId: z.string().min(1),
-        category: z.string().min(1),
-        label: z.string().min(1, 'Le libellé est requis'),
-        expiryDate: z.coerce.date().optional().nullable(),
-      }),
-    ),
-    defaultValues: {
-      entityType: (job.suggestedEntityType ?? 'lease') as 'tenant' | 'property' | 'lease' | 'owner',
-      entityId: job.suggestedEntityId ?? '',
-      category: job.detectedCategory ?? 'other',
-      label: job.suggestedLabel ?? job.fileName,
-      expiryDate: job.suggestedExpiryDate ? new Date(job.suggestedExpiryDate) : null,
-    },
-  })
-
-  const watchedType = watch('entityType')
-  const entityOptions = useMemo(
-    () =>
-      getEntityOptions(
-        watchedType ?? '',
-        { owners, properties, tenants, leases },
-        { propertyMap, tenantMap },
-      ),
-    [watchedType, owners, properties, tenants, leases, propertyMap, tenantMap],
+  const resources = useMemo(
+    () => buildExtractedResources(parsed, job, owners, properties, tenants, leases, propertyMap, tenantMap),
+    [parsed, job, owners, properties, tenants, leases, propertyMap, tenantMap],
   )
 
-  const onSubmit = (values: {
-    entityType: string
-    entityId: string
-    category: string
-    label: string
-    expiryDate?: Date | null
-  }): void => {
-    onConfirm(values)
+  const [approved, setApproved] = useState<Record<string, boolean>>(() => {
+    const init: Record<string, boolean> = { document: true }
+    for (const r of resources) {
+      if (r.matchedId) init[r.type] = true
+    }
+    return init
+  })
+
+  const [mode, setMode] = useState<Record<string, ResourceMode>>(() => {
+    const init: Record<string, ResourceMode> = {}
+    for (const r of resources) {
+      init[r.type] = 'existing'
+    }
+    return init
+  })
+
+  const [entityOverrides, setEntityOverrides] = useState<Record<string, string>>(() => {
+    const init: Record<string, string> = {}
+    for (const r of resources) {
+      if (r.matchedId) init[r.type] = r.matchedId
+    }
+    return init
+  })
+
+  const [newEntityIds, setNewEntityIds] = useState<Record<string, string>>({})
+
+  const toggleApproved = (type: string): void => {
+    setApproved((prev) => ({ ...prev, [type]: !prev[type] }))
+  }
+
+  const handleModeChange = (type: string, newMode: ResourceMode): void => {
+    setMode((prev) => ({ ...prev, [type]: newMode }))
+    if (newMode === 'create') {
+      setEntityOverrides((prev) => {
+        const next = { ...prev }
+        delete next[type]
+        return next
+      })
+    }
+  }
+
+  const handleEntityCreated = (type: string, id: string): void => {
+    setNewEntityIds((prev) => ({ ...prev, [type]: id }))
+    setApproved((prev) => ({ ...prev, [type]: true }))
+    onEntitiesChanged()
+  }
+
+  const resolveEntityId = (type: string): string | null => {
+    if (mode[type] === 'create') return newEntityIds[type] ?? null
+    return entityOverrides[type] ?? null
   }
 
   const confidence = parsed['confidence'] as number | undefined
   const keyObservations = parsed['key_observations'] as string[] | undefined
-  const extractedData = parsed['extracted_data'] as Record<string, unknown> | undefined
+
+  const getOptions = (type: string): EntityOption[] =>
+    getEntityOptions(
+      type as EntityType,
+      { owners, properties, tenants, leases },
+      { propertyMap, tenantMap },
+    )
+
+  const primaryEntity = useMemo(() => {
+    const linkable = ['lease', 'tenant', 'property', 'owner'] as const
+    for (const type of linkable) {
+      if (approved[type]) {
+        const id = resolveEntityId(type)
+        if (id) return { type, id }
+      }
+    }
+    for (const type of linkable) {
+      const res = resources.find((r) => r.type === type)
+      if (res?.matchedId) return { type, id: res.matchedId }
+    }
+    if (job.suggestedEntityType && job.suggestedEntityId) {
+      return { type: job.suggestedEntityType, id: job.suggestedEntityId }
+    }
+    return null
+  }, [approved, mode, entityOverrides, newEntityIds, resources, job.suggestedEntityType, job.suggestedEntityId])
+
+  const resolvedPropertyId = resolveEntityId('property')
+  const resolvedTenantId = resolveEntityId('tenant')
+
+  const canConfirm = primaryEntity != null
+
+  const handleConfirm = (): void => {
+    if (!primaryEntity) return
+    onConfirm({
+      entityType: primaryEntity.type,
+      entityId: primaryEntity.id,
+      category: job.detectedCategory ?? 'other',
+      label: job.suggestedLabel ?? job.fileName,
+      expiryDate: job.suggestedExpiryDate ? new Date(job.suggestedExpiryDate) : null,
+    })
+  }
+
+  const allMaps: EntityMaps = {
+    ownerMap: new Map(owners.map((o) => [o.id, o])),
+    propertyMap,
+    tenantMap,
+    leaseMap: new Map(leases.map((l) => [l.id, l])),
+  }
 
   return (
     <dialog className="modal modal-open">
@@ -1457,160 +2103,251 @@ function ImportConfirmPanel({
           Valider l'import — {job.fileName}
         </h3>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-          <div>
-            <h4 className="font-semibold mb-2">Analyse IA</h4>
-            <div className="space-y-2">
-              {job.aiAnalysis && (
-                <div className="text-sm">
-                  <span className="font-medium">Résumé :</span> {job.aiAnalysis}
-                </div>
-              )}
-              {confidence != null && (
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium">Confiance :</span>
-                  <progress
-                    className={`progress ${confidence > 0.7 ? 'progress-success' : confidence > 0.4 ? 'progress-warning' : 'progress-error'}`}
-                    value={confidence * 100}
-                    max="100"
-                  />
-                  <span className="text-sm">{Math.round(confidence * 100)}%</span>
-                </div>
-              )}
-              {keyObservations && keyObservations.length > 0 && (
-                <div>
-                  <span className="text-sm font-medium">Observations :</span>
-                  <ul className="list-disc list-inside text-sm text-base-content/70 mt-1">
-                    {keyObservations.map((obs) => (
-                      <li key={String(obs).slice(0, 40)}>{obs}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {extractedData && (
-                <div>
-                  <span className="text-sm font-medium">Données extraites :</span>
-                  <pre className="text-xs bg-base-200 p-2 rounded mt-1 overflow-x-auto">
-                    {JSON.stringify(extractedData, null, 2)}
-                  </pre>
-                </div>
-              )}
+        <div className="bg-base-200 rounded-lg p-3 mb-4 space-y-2">
+          {job.aiAnalysis && (
+            <p className="text-sm">
+              <span className="font-medium">Résumé IA :</span> {job.aiAnalysis}
+            </p>
+          )}
+          {confidence != null && (
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-medium">Confiance :</span>
+              <progress
+                className={`progress ${confidence > 0.7 ? 'progress-success' : confidence > 0.4 ? 'progress-warning' : 'progress-error'}`}
+                value={confidence * 100}
+                max="100"
+              />
+              <span className="text-sm">{Math.round(confidence * 100)}%</span>
             </div>
+          )}
+          {keyObservations && keyObservations.length > 0 && (
+            <div>
+              <span className="text-sm font-medium">Observations :</span>
+              <ul className="list-disc list-inside text-sm text-base-content/70 mt-1">
+                {keyObservations.map((obs) => (
+                  <li key={String(obs).slice(0, 40)}>{obs}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-3 mb-4">
+          {resources.map((res) => (
+            <ExtractedResourceCard
+              key={res.type}
+              resource={res}
+              approved={approved[res.type] ?? false}
+              mode={mode[res.type] ?? 'existing'}
+              entityOverride={entityOverrides[res.type] ?? null}
+              newEntityId={newEntityIds[res.type] ?? null}
+              entityOptions={getOptions(res.type)}
+              parsed={parsed}
+              resolvedPropertyId={resolvedPropertyId}
+              resolvedTenantId={resolvedTenantId}
+              onToggle={() => toggleApproved(res.type)}
+              onModeChange={(m) => handleModeChange(res.type, m)}
+              onEntityChange={(id) =>
+                setEntityOverrides((prev) => ({ ...prev, [res.type]: id }))
+              }
+              onEntityCreated={(id) => handleEntityCreated(res.type, id)}
+              allMaps={allMaps}
+            />
+          ))}
+        </div>
+
+        <div className="bg-base-200 rounded-lg p-3 mb-4">
+          <span className="text-sm font-medium">Document rattaché à : </span>
+          {primaryEntity ? (
+            <span className="text-sm badge badge-primary badge-sm">
+              {ENTITY_TYPE_LABELS[primaryEntity.type as EntityType] ?? primaryEntity.type} —{' '}
+              {resolveEntityLabel(primaryEntity.type, primaryEntity.id, allMaps).label}
+            </span>
+          ) : (
+            <span className="text-sm text-error">Aucune entité sélectionnée — sélectionnez au moins une ressource</span>
+          )}
+        </div>
+
+        {confirmError && (
+          <div className="alert alert-error mb-4">
+            <span>{confirmError}</span>
           </div>
+        )}
 
-          <div>
-            <h4 className="font-semibold mb-2">Associer le document</h4>
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
-              <div className="form-control">
-                <label className="label" htmlFor="ic-entityType">
-                  <span className="label-text">Type d'entité</span>
-                </label>
-                <select
-                  id="ic-entityType"
-                  className="select select-bordered select-sm w-full"
-                  {...register('entityType', {
-                    onChange: () => setValue('entityId', ''),
-                  })}
-                >
-                  {ENTITY_TYPES.map((t) => (
-                    <option key={t} value={t}>
-                      {ENTITY_TYPE_LABELS[t]}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="form-control">
-                <label className="label" htmlFor="ic-entityId">
-                  <span className="label-text">Entité</span>
-                </label>
-                <select
-                  id="ic-entityId"
-                  className="select select-bordered select-sm w-full"
-                  {...register('entityId')}
-                >
-                  <option value="">— Sélectionnez —</option>
-                  {entityOptions.map((opt) => (
-                    <option key={opt.id} value={opt.id}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-                {errors.entityId && (
-                  <span className="label-text-alt text-error mt-1">
-                    {errors.entityId.message as string}
-                  </span>
-                )}
-              </div>
-
-              <div className="form-control">
-                <label className="label" htmlFor="ic-category">
-                  <span className="label-text">Catégorie</span>
-                </label>
-                <select
-                  id="ic-category"
-                  className="select select-bordered select-sm w-full"
-                  {...register('category')}
-                >
-                  {DOCUMENT_CATEGORIES.map((cat) => (
-                    <option key={cat} value={cat}>
-                      {DOCUMENT_CATEGORY_LABELS[cat] ?? cat}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="form-control">
-                <label className="label" htmlFor="ic-label">
-                  <span className="label-text">Libellé</span>
-                </label>
-                <input
-                  id="ic-label"
-                  type="text"
-                  className="input input-bordered input-sm w-full"
-                  {...register('label')}
-                />
-                {errors.label && (
-                  <span className="label-text-alt text-error mt-1">
-                    {errors.label.message as string}
-                  </span>
-                )}
-              </div>
-
-              <div className="form-control">
-                <label className="label" htmlFor="ic-expiry">
-                  <span className="label-text">Date d'expiration</span>
-                </label>
-                <input
-                  id="ic-expiry"
-                  type="date"
-                  className="input input-bordered input-sm w-full"
-                  {...register('expiryDate', {
-                    setValueAs: (v: string) => (v === '' ? null : new Date(`${v}T00:00:00`)),
-                  })}
-                />
-              </div>
-
-              {confirmError && (
-                <div className="alert alert-error">
-                  <span>{confirmError}</span>
-                </div>
-              )}
-
-              <div className="flex gap-2 justify-end pt-2">
-                <button type="button" className="btn btn-ghost btn-sm" onClick={onBack}>
-                  Retour
-                </button>
-                <button type="submit" className="btn btn-primary btn-sm" disabled={isConfirming}>
-                  {isConfirming && <span className="loading loading-spinner loading-xs" />}
-                  <Upload className="w-4 h-4" />
-                  Confirmer l'import
-                </button>
-              </div>
-            </form>
-          </div>
+        <div className="flex gap-2 justify-end">
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onBack}>
+            Retour
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            disabled={isConfirming || !canConfirm}
+            onClick={handleConfirm}
+          >
+            {isConfirming && <span className="loading loading-spinner loading-xs" />}
+            <Upload className="w-4 h-4" />
+            Confirmer l'import
+          </button>
         </div>
       </div>
     </dialog>
+  )
+}
+
+function ExtractedResourceCard({
+  resource,
+  approved,
+  mode,
+  entityOverride,
+  newEntityId,
+  entityOptions,
+  parsed,
+  resolvedPropertyId,
+  resolvedTenantId,
+  onToggle,
+  onModeChange,
+  onEntityChange,
+  onEntityCreated,
+  allMaps,
+}: {
+  resource: ExtractedResource
+  approved: boolean
+  mode: ResourceMode
+  entityOverride: string | null
+  newEntityId: string | null
+  entityOptions: EntityOption[]
+  parsed: Record<string, unknown>
+  resolvedPropertyId: string | null
+  resolvedTenantId: string | null
+  onToggle: () => void
+  onModeChange: (mode: ResourceMode) => void
+  onEntityChange: (id: string) => void
+  onEntityCreated: (id: string) => void
+  allMaps: EntityMaps
+}): React.ReactElement {
+  const isLinkable = ['property', 'owner', 'tenant', 'lease'].includes(resource.type)
+  const hasMatch = resource.matchedId != null
+  const isCreated = newEntityId != null
+
+  const createdLabel = useMemo(() => {
+    if (!newEntityId || !isLinkable) return null
+    return resolveEntityLabel(resource.type, newEntityId, allMaps).label
+  }, [newEntityId, resource.type, isLinkable, allMaps])
+
+  const canCreateLease =
+    resource.type === 'lease' &&
+    resolvedPropertyId != null &&
+    resolvedTenantId != null
+
+  const showModeTabs = isLinkable && approved && !isCreated
+
+  return (
+    <div
+      className={`border rounded-lg p-3 transition-colors ${
+        approved ? 'border-success/40 bg-success/5' : 'border-base-300 bg-base-100'
+      }`}
+    >
+      <div className="flex items-start gap-3">
+        <div className={`mt-0.5 ${approved ? 'text-success' : 'text-base-content/40'}`}>
+          {resource.icon}
+        </div>
+
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="font-medium text-sm">{resource.label}</span>
+              {isCreated && (
+                <span className="badge badge-info badge-xs">Nouveau</span>
+              )}
+              {hasMatch && !isCreated && mode === 'existing' && (
+                <span className="badge badge-success badge-xs">Correspondance trouvée</span>
+              )}
+            </div>
+            <button
+              type="button"
+              className={`btn btn-xs ${approved ? 'btn-success' : 'btn-ghost'}`}
+              onClick={onToggle}
+            >
+              {approved ? <Check className="w-3 h-3" /> : <X className="w-3 h-3" />}
+              {approved ? 'Validé' : 'Ignorer'}
+            </button>
+          </div>
+
+          <p className="text-sm text-base-content/70 mt-1">{resource.value || '—'}</p>
+
+          {isCreated && createdLabel && (
+            <p className="text-sm text-info mt-1">
+              ✓ {createdLabel}
+            </p>
+          )}
+
+          {showModeTabs && (
+            <div role="tablist" className="tabs tabs-xs mt-2">
+              <button
+                type="button"
+                role="tab"
+                className={`tab ${mode === 'existing' ? 'tab-active' : ''}`}
+                onClick={() => onModeChange('existing')}
+              >
+                Existant
+              </button>
+              <button
+                type="button"
+                role="tab"
+                className={`tab ${mode === 'create' ? 'tab-active' : ''}`}
+                onClick={() => onModeChange('create')}
+                disabled={resource.type === 'lease' && !canCreateLease}
+              >
+                Créer
+                {resource.type === 'lease' && !canCreateLease && (
+                  <span className="tooltip tooltip-top" data-tip="Propriété et locataire requis">
+                    <span className="text-base-content/30 ml-1">⚠</span>
+                  </span>
+                )}
+              </button>
+            </div>
+          )}
+
+          {isLinkable && approved && mode === 'existing' && !isCreated && (
+            <div className="mt-2">
+              <select
+                className="select select-bordered select-xs w-full max-w-xs"
+                value={entityOverride ?? resource.matchedId ?? ''}
+                onChange={(e) => onEntityChange(e.target.value)}
+              >
+                <option value="">— Sélectionnez une entité —</option>
+                {entityOptions.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {isLinkable && approved && mode === 'create' && !isCreated && (
+            <>
+              {resource.type === 'owner' && (
+                <CreateOwnerForm parsed={parsed} onCreated={onEntityCreated} />
+              )}
+              {resource.type === 'property' && (
+                <CreatePropertyForm parsed={parsed} onCreated={onEntityCreated} />
+              )}
+              {resource.type === 'tenant' && (
+                <CreateTenantForm parsed={parsed} onCreated={onEntityCreated} />
+              )}
+              {resource.type === 'lease' && canCreateLease && resolvedPropertyId && resolvedTenantId && (
+                <CreateLeaseForm
+                  parsed={parsed}
+                  propertyId={resolvedPropertyId}
+                  tenantId={resolvedTenantId}
+                  onCreated={onEntityCreated}
+                />
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    </div>
   )
 }
