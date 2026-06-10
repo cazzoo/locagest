@@ -42,3 +42,12 @@ export {
   ROOM_TYPES,
 } from './lease-types.ts'
 export { ROOM_TEMPLATES } from './room-templates.ts'
+export {
+  DEDUCTIBLE_CHARGE_CATEGORIES,
+  MICRO_FONCIER_ABATTEMENT_PCT,
+  MICRO_FONCIER_THRESHOLD_CENTS,
+  TAX_REGIME_DESCRIPTIONS,
+  TAX_REGIME_LABELS,
+  TAX_REGIMES,
+} from './tax-regimes.ts'
+export type { TaxRegime } from './tax-regimes.ts'
