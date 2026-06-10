@@ -8,13 +8,14 @@ export {
   CHARGE_REGULARIZATION_DEADLINE_MONTH,
   DEPOSIT_LIMITS,
   DEPOSIT_RETURN_DEADLINE_DAYS,
-  getLatestIrl,
   getIrlValue,
+  getLatestIrl,
   IRL_BASE,
   LATE_FEE_RATE,
   LEASE_DURATIONS,
   REQUIRED_DIAGNOSTICS,
 } from './french-law.ts'
+export type { IrlQuarter } from './french-law.ts'
 export {
   CONDITION_LABELS,
   CONDITION_LEVELS,
