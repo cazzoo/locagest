@@ -6,9 +6,8 @@
 ## Features to add
 
 ### High Priority
-- **AI Tax Assistant** — Guide through French rental income declaration (2044, 2042), calculate net taxable income per property, identify applicable deductions, SCI-specific tax guidance
+- **AI Tax Assistant** — Guide through French rental income declaration (2044, 2042), calculate net taxable income per property, identify applicable deductions, SCI-specific tax guidance, based on the French rental income tax regime, rules and thresholds.
 - **Bilan Comptable** — Generate annual accounting reports per owner/SCI: income statement, balance sheet, member distribution, exportable as PDF
-- **IRL Auto-Update** — Automatic quarterly IRL index fetch from INSEE, apply rent indexation to eligible leases, generate indexation notices
 
 ### Medium Priority
 - **Quittance de Loyer Generation** — One-click rent receipt PDF generation per payment, batch generation for a month, email delivery to tenant
@@ -37,6 +36,7 @@
 - **Property Management** — Full CRUD with detailed fields, DPE diagnostics, multi-owner support with ownership repartition visualization, third-party manager tracking
 - **Tenant Management** — Full CRUD with financial info, guarantor tracking, document linking
 - **Lease Management** — Full lifecycle (draft→active→terminated/renewed), human-readable refs (BAIL-YYYY-NNN), IRL indexation tracking, deposit management, all lease types (residential, furnished, mobility, commercial)
+- **IRL Auto-Update** — Automatic quarterly IRL fetch from INSEE SDMX API, DB-stored history with fallback to constants, rent revision detection with one-click apply, indexation notice PDF generation, integrated with daily scheduler
 - **Rent & Financial Tracking** — Monthly rent auto-generation, payment recording, late fee calculation, charge management with categories and recurring tracking
 - **Document Management** — Full CRUD with 27 categories, entity linking (tenant/property/lease/owner), status workflow, expiry tracking, file upload/download/preview, document request workflow
 - **Document Import with AI** — Agentic workflow: upload → LLM analysis → entity matching → user review → confirm. Supports retry, delete, background analysis with auto-polling

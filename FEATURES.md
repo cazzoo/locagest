@@ -141,6 +141,43 @@ Draft → Active → Terminated
 
 ---
 
+## IRL — Indice de Référence des Loyers
+
+### IRL Auto-Update
+- **Automatic quarterly fetch** from INSEE SDMX API (series `001515333`)
+- Parses XML response, extracts quarterly IRL values (2023–present)
+- Stores all IRL values in `irl_history` database table with `quarter`, `value`, `source`, `fetchedAt`
+- Falls back to hardcoded `IRL_BASE` constants in `packages/shared` when DB is empty
+- **Integrated with scheduler**: IRL values auto-sync daily alongside other scheduled checks
+- **Manual fetch**: Admin can trigger immediate sync from the IRL management page
+
+### IRL History
+- All stored IRL values displayed in a table with quarter, value, and year-over-year variation
+- Seeded with 13 quarters of real INSEE data (2023-T1 through 2026-T1)
+- Supports both `insee` (fetched) and `manual` source tracking
+
+### Rent Indexation (Révision de Loyer)
+- Automatic detection of leases eligible for annual rent revision (IRL-indexed, active, not yet revised this anniversary)
+- **Revision preview**: Shows current rent, new IRL, new calculated rent, increase amount and percentage
+- **One-click apply**: Updates the lease rent amount, records the indexation date and rate
+- **Indexation formula**: `newRent = round(currentRent × newIRL / oldIRL)`
+- Revision date calculated from lease start date anniversary
+
+### Indexation Notice PDF
+- Generates a professional PDF notice letter for rent indexation
+- Includes: landlord/tenant info, property address, lease reference, IRL calculation detail, old/new rent amounts
+- Legal reference to article 17-1 of the 1989 law
+- Downloadable from the revision card in the IRL management page
+
+### IRL Management Page
+- Stats bar: latest IRL value + quarter, count of eligible leases, average increase percentage
+- **History tab**: Table of all IRL values with year-over-year variation badges
+- **Revisions tab**: Cards for each eligible lease with current/new rent, IRL detail, apply and PDF download buttons
+- "Mettre à jour depuis l'INSEE" button for manual IRL sync
+- Located at `/irl` in sidebar under "IRL / Révisions"
+
+---
+
 ## Document Management
 
 ### Document Features
@@ -438,6 +475,7 @@ Info, Minor, Major, Critical
 | Inventories | 2 | Entry and exit with rooms, items, photos |
 | Documents | 20+ | All categories linked to various entities |
 | Document Import Jobs | 2 | One confirmed, one in review |
+| IRL History | 13 | Quarterly values 2023-T1 through 2026-T1 (real INSEE data) |
 | Tasks | 5 | Various priorities and categories |
 | Legal Updates | 3 | Detected, reviewed, applied statuses |
 | Notifications Config | 3 | ntfy, Gotify, SMTP configs |
