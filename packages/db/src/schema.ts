@@ -607,6 +607,25 @@ export const aiMessages = sqliteTable('ai_messages', {
     .$defaultFn(() => new Date()),
 })
 
+// === AI PENDING ACTIONS (for tool-call confirmation flow) ===
+export const aiPendingActions = sqliteTable('ai_pending_actions', {
+  id: text('id').primaryKey(),
+  conversationId: text('conversation_id')
+    .notNull()
+    .references(() => aiConversations.id, { onDelete: 'cascade' }),
+  toolName: text('tool_name').notNull(),
+  toolArgs: text('tool_args').notNull(),
+  description: text('description').notNull(),
+  status: text('status', { enum: ['pending', 'approved', 'rejected', 'executed', 'failed'] })
+    .notNull()
+    .default('pending'),
+  result: text('result'),
+  createdAt: integer('created_at', { mode: 'timestamp' })
+    .notNull()
+    .$defaultFn(() => new Date()),
+  resolvedAt: integer('resolved_at', { mode: 'timestamp' }),
+})
+
 // === DOCUMENT IMPORT JOBS ===
 export const documentImportJobs = sqliteTable(
   'document_import_jobs',
@@ -649,6 +668,18 @@ export const documentImportJobs = sqliteTable(
   },
   (table) => [index('idx_import_jobs_status').on(table.status)],
 )
+
+// === IRL HISTORY ===
+export const irlHistory = sqliteTable('irl_history', {
+  quarter: text('quarter').primaryKey(),
+  value: real('value').notNull(),
+  source: text('source', { enum: ['insee', 'manual'] })
+    .notNull()
+    .default('insee'),
+  fetchedAt: integer('fetched_at', { mode: 'timestamp' })
+    .notNull()
+    .$defaultFn(() => new Date()),
+})
 
 // === SETTINGS ===
 export const settings = sqliteTable('settings', {
