@@ -1,0 +1,32 @@
+import { z } from 'zod'
+
+export const legalUpdateSchema = z.object({
+  id: z.string(),
+  source: z.enum(['service-public.fr', 'legifrance', 'anil', 'manual']),
+  sourceUrl: z.string().nullable(),
+  title: z.string(),
+  summary: z.string(),
+  fullContent: z.string().nullable(),
+  category: z.enum([
+    'rent',
+    'deposit',
+    'eviction',
+    'maintenance',
+    'insurance',
+    'tax',
+    'dpe',
+    'lease_type',
+    'other',
+  ]),
+  effectiveDate: z.date().nullable(),
+  impactLevel: z.enum(['info', 'minor', 'major', 'critical']),
+  affectedAreas: z.array(z.string()).nullable(),
+  aiAnalysis: z.string().nullable(),
+  aiRecommendation: z.string().nullable(),
+  status: z.enum(['detected', 'reviewed', 'approved', 'dismissed', 'applied']),
+  reviewedBy: z.string().nullable(),
+  reviewedAt: z.date().nullable(),
+  appliedChanges: z.record(z.unknown()).nullable(),
+  detectedAt: z.date(),
+  updatedAt: z.date(),
+})

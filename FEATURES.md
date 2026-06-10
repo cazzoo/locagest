@@ -1,0 +1,448 @@
+# LocaGest — Feature Documentation
+
+> Single source of truth for the application's feature set.
+> **MUST be updated whenever a feature is added, modified, or removed.**
+> Last updated: 2026-06-10
+
+---
+
+## Authentication & User Management
+
+### Login / Logout
+- Session-based authentication with bcryptjs password hashing
+- Cookie sessions (not JWT)
+- Login page with email + password form
+- Dev-only quick-login buttons for admin, manager, and viewer roles
+- Logout clears session and redirects to `/` (not `/login`)
+
+### Initial Setup
+- First-run setup page (`/setup`) creates the initial admin user
+- Only accessible when no users exist in the database
+
+### User Roles (RBAC)
+- **admin**: Full access to all features, user management
+- **manager**: CRUD operations, view reports
+- **viewer**: Read-only access
+
+### Demo Accounts (dev only)
+| Email | Password | Role |
+|---|---|---|
+| admin@locagest.fr | Test1234! | admin |
+| manager@locagest.fr | Test1234! | manager |
+| viewer@locagest.fr | Test1234! | viewer |
+
+---
+
+## Owner Management
+
+### Owner Types
+- **Individual** (`individual`): Single person owner
+- **SCI** (`sci`): Société Civile Immobilière with members and share distribution
+- **Company** (`company`): Corporate owner
+- **Indivision** (`indivision`): Joint ownership by multiple people
+
+### Owner Features
+- Full CRUD (create, read, update, delete)
+- Each owner has: name, email, phone, address, SIRET, capital social, notes
+- **SCI members**: Nested management of members with name, type (`associe`/`gerant`), parts sociales, ownership percentage
+- Owner list page with search and filtering
+- Owner detail page with tabs for info, SCI members, documents
+
+---
+
+## Property Management
+
+### Property Features
+- Full CRUD with detailed fields: name, full address (street, complement, city, postal code, country), type, surface (m²), rooms, bedrooms, floor, building year
+- **Diagnostics**: DPE class + date, gas emission class, cadastral reference, lot de copropriété
+- **Third-party management**: `managedByThirdParty` flag with manager name, contact, fees percentage
+
+### Property Types
+- Apartment, House, Garage, Parking, Commercial, Studio
+
+### Multi-Owner Support
+- Properties can have multiple owners with ownership percentages
+- Property-Owner junction table tracks: ownership %, acquisition date, purchase price, primary owner flag
+- **Ownership repartition**: Visual bar chart showing owner breakdown, with SCI/indivision members expanded into individual shares
+
+### Property Display
+- Card grid list view with key stats
+- Detail page with tabs: Info, Leases, Documents, Inventories, Charges
+- Owner names shown in property list and detail
+
+---
+
+## Tenant Management
+
+### Tenant Features
+- Full CRUD with: first name, last name, email, phone, birth date, nationality, address
+- **Financial**: Employer, annual income (cents)
+- **Guarantor**: Name, email, phone
+- Notes field
+- Tenant list with search and filtering
+- Detail page with tabs: Info, Leases, Documents
+
+---
+
+## Lease Management
+
+### Lease Types
+- Residential (bail vide): 3-year term, 6-month notice
+- Residential furnished (bail meublé): 1-year term, 1-month notice
+- Mobility (bail mobilité): 1–10 months, 1-month notice
+- Commercial (bail 3/6/9): 9-year term, 6-month notice
+
+### Lease Lifecycle
+```
+Draft → Active → Terminated
+                 → Renewed (new lease created)
+```
+
+### Lease Features
+- Full CRUD with: property, tenant, type, status, start/end dates
+- **Financial**: Monthly rent (cents), charges provision (cents), deposit amount (cents)
+- **Deposit tracking**: Status (pending/collected/returned/partially_returned), return date
+- **Payment day**: Day of month for rent due date (1–31)
+- **Rent indexation**: IRL-based with indexation type, last indexation date and rate
+- **Third-party management**: Manager name and fees percentage
+- **Termination**: Date and reason tracking
+- **Human-readable reference**: Auto-generated `BAIL-YYYY-NNN` format (e.g., `BAIL-2024-001`), unique per year
+
+### Lease Display
+- Filtered list by status (active, draft, terminated, all)
+- Detail page with timeline of lifecycle events
+- leaseRef shown in documents, inventories, and other associations
+
+---
+
+## Rent & Financial Tracking
+
+### Rent Payments
+- Monthly rent tracking per lease
+- Fields: period (year + month), expected rent, expected charges, total expected, amount paid, paid date, payment method
+- **Payment methods**: Virement, chèque, CB, cash, prélèvement
+- **Payment status**: Pending, partial, paid, late, cancelled
+- **Late fee calculation**: Automatic based on legal interest rate
+
+### Auto-Generated Rent
+- Monthly pending rent payments auto-generated for all active leases
+
+### Charges & Expenses
+- Full CRUD with: property, optional lease link, category, description, amount, date
+- **Charge categories**: Electricity, gas, water, internet, insurance, property tax, housing tax, copropriété fees, maintenance, repair, management fees, DPE, other
+- **Deductibility tracking**: `isDeductible` flag
+- **Recurring charges**: `isRecurring` with recurrence period (monthly/quarterly/annual)
+- **Paid-by tracking**: Owner, tenant, or manager
+
+### Rent Dashboard
+- Monthly overview with payment status for each lease
+- Quick payment recording
+- Alerts for overdue payments
+
+---
+
+## Document Management
+
+### Document Features
+- Full CRUD with file upload (multipart, disk storage)
+- **Entity linking**: Documents are associated to a tenant, property, lease, or owner
+- **27 document categories**:
+  - Identity: `id_card`, `passport`
+  - Income: `proof_of_income`, `employer_certificate`, `tax_notice`
+  - Insurance: `insurance_policy`, `attestation`
+  - Lease: `contract`, `addendum`, `notice`, `quittance`
+  - Property diagnostics: `dpe`, `amiante`, `plomb`, `gas_certificate`, `electric_certificate`, `ernt`, `carrez`
+  - Corporate: `statuts`, `kbis`
+  - Inventory: `etat_des_lieux`
+  - Other: `guarantor_id`, `guarantor_income`, `other`
+- **Status workflow**: Valid → Expired → Pending → Requested
+- **Expiry tracking**: Auto-detect expiring/expired documents, flag them
+- **File operations**: Upload, download, preview
+- Document list with filters by entity, category, status, expiry
+
+### Document Request Workflow
+- Request documents from tenants (creates a document with status `requested`)
+- Tracks: requested date, received date
+- Expiring document reminders via notification system
+
+### Document Import with AI
+- **Agentic workflow**: Upload a file (PDF, image, text) → LLM analyzes it → user reviews → confirms to create linked document
+- **Analysis pipeline**:
+  1. Upload file to `data/uploads/import/`
+  2. Background LLM analysis identifies document type, extracts key data (parties, dates, amounts)
+  3. AI suggests entity matching (tenant, property, owner, or lease by name/reference)
+  4. User reviews AI analysis: summary, confidence score, key observations, extracted data JSON
+  5. User confirms with pre-filled form (entity type, entity, category, label, expiry date)
+  6. Creates a properly linked document in the system
+- **Import job statuses**: `pending` → `analyzing` → `review` → `confirmed` / `failed`
+- **Recovery**: Retry failed jobs, delete jobs
+- **Auto-polling**: Frontend polls every 2 seconds during analysis
+- Requires LLM configured in settings (provider + API key)
+
+---
+
+## État des Lieux (Inventory Reports)
+
+### Inventory Features
+- Full CRUD linked to a lease
+- **Types**: Entry (entrée), Exit (sortie), Intermediate
+- **Status workflow**: Draft → In Progress → Completed → Signed
+- **Rooms and items**: Hierarchical structure — inventory → rooms → items
+- **Room types**: Living room, kitchen, bedroom, bathroom, toilet, entrance, balcony, garage, other
+- **Item assessment**: Name, type (wall, floor, ceiling, window, door, fixture, appliance, furniture, other), condition (good/fair/poor/new/damaged), description, repair flag, repair cost estimate
+- **Photo attachments**: Upload photos per room/item
+- **Signature capture**: Canvas-based landlord + tenant signatures (base64)
+- **PDF generation**: Professional PDF via PDFKit with standardized layout
+
+### Pre-filled Templates
+- Default rooms/items per property type:
+  - Studio: Pièce principale, Cuisine, Salle de bain, WC, Entrée
+  - T2: Salon, Chambre, Cuisine, Salle de bain, WC, Entrée
+  - T3: Salon, Cuisine, Chambre 1, Chambre 2, Salle de bain, WC, Entrée
+  - T4+: Dynamically add rooms
+  - House: Add Garage, Jardin, Cave
+
+### Entry/Exit Comparison
+- Side-by-side comparison of entry vs exit état des lieux
+- Highlights items where condition degraded
+- Repair cost estimates
+
+---
+
+## Notification System
+
+### Notification Channels (Adapter Pattern)
+- **ntfy.sh**: Push notifications via HTTP API (configurable URL, topic, token)
+- **Gotify**: Push notifications via HTTP API (configurable URL, token)
+- **Email (SMTP)**: Via nodemailer (configurable host, port, user, pass, from address)
+- Unified adapter interface — easy to add new channels
+
+### Notification Configuration
+- Settings page with per-channel enable/disable and configuration
+- Notification config stored in DB as JSON
+
+### Automatic Notification Triggers
+| Trigger | Default Channel |
+|---|---|
+| Rent payment overdue (+5 days) | Email + Push |
+| Document expiring in 30 days | Push |
+| Document expired | Email + Push |
+| Lease ending in 3 months | Push |
+| New legal update detected | Push |
+| Task due tomorrow | Push |
+
+### Notification Log
+- History of all sent notifications with channel, type, recipient, status, timestamp
+- Filterable log page in settings
+
+---
+
+## AI / LLM Integration
+
+### Provider Support
+- **OpenAI** (GPT-4, GPT-3.5, etc.)
+- **Anthropic** (Claude)
+- **Mistral**
+- Provider-agnostic via Vercel AI SDK v6
+
+### AI Chat Interface
+- Conversational assistant for rental management questions
+- Context-aware: injects current user's property/lease/tenant data
+- French rental law knowledge base
+- Conversation history persisted in DB
+
+### AI Use Cases
+- **Lease analysis**: Summarize lease, flag issues, suggest clauses
+- **Rent estimation**: Compare rent with market data
+- **Document review**: Analyze uploaded documents, extract key info
+- **Legal question answering**: Answer French rental law questions
+- **Letter drafting**: Generate official French letters (congé, relance, mise en demeure, quittance, etc.)
+- **Document import**: AI-powered document analysis and entity matching
+
+### LLM Settings
+- Configurable via UI: provider selection, API key (encrypted at rest with AES-256-GCM), model selection
+- Settings stored encrypted in `settings` table
+
+---
+
+## French Legal Update Engine
+
+### Legal Sources
+- RSS feeds from: service-public.fr, ANIL (anil.org), INC (inc-conso.fr)
+- Manual entry of legal updates
+
+### Monitoring Workflow
+1. **Scrape** RSS feeds on schedule or manual trigger (`/api/v1/legal/check`)
+2. **Detect changes** via SHA-256 content hashing against stored versions
+3. **LLM analysis** of detected changes: summarize, assess impact, generate recommendations
+4. **Create legal update** with status `detected`
+5. **User review**: View change details, AI analysis, approve or dismiss
+6. **Apply**: If approved, create tasks, update documents
+
+### Legal Update Status Workflow
+```
+Detected → Reviewed → Approved → Applied
+                   → Dismissed
+```
+
+### Legal Categories
+Rent, deposit, eviction, maintenance, insurance, tax, DPE, lease type, other
+
+### Impact Levels
+Info, Minor, Major, Critical
+
+### Legal Update UI
+- Dashboard with table, filters (status, category, impact, source)
+- Detail modal with full analysis and AI recommendations
+- Bulk actions (approve, dismiss)
+- Manual update entry form
+- Statistics (counts by status, source)
+
+---
+
+## Reporting & Tax
+
+### Annual Reports
+- Per-property rental income summary with year filter
+- Charge summary with category breakdown
+- Deductible vs non-deductible charge classification
+
+### Owner Distribution Reports
+- Per-owner income/charges/net calculated based on ownership percentage
+- SCI-specific reports with member share distribution
+
+### Tax Preparation
+- CSV export for tax filing (2044 format)
+- Fiscal year management with year selector
+
+### Dashboard Widgets
+- Stats cards: total properties, active leases, monthly revenue, occupancy rate
+- Category breakdown charts for charges
+- KPIs: late payments, expiring documents, upcoming lease ends
+
+### Export
+- CSV download endpoint (`/api/v1/reports/export-csv`)
+- PDF reports via existing PDF service
+
+---
+
+## Dashboard
+
+### Homepage Dashboard
+- Stats cards: properties count, active leases, monthly revenue, occupancy rate
+- Financial overview: revenue trend, payment status summary
+- Alerts: overdue payments, expiring documents, upcoming lease ends, pending tasks
+- Recent activity feed
+
+### Global Search
+- Search across owners, properties, tenants, leases, and documents
+- Search bar in topbar
+- Results with entity type icons and direct links
+
+---
+
+## Settings
+
+### Application Settings
+- App name, locale, currency configuration
+
+### LLM Settings
+- Provider selection (OpenAI / Anthropic / Mistral)
+- API key (encrypted with AES-256-GCM)
+- Model selection
+
+### Notification Settings
+- Per-channel configuration (ntfy, Gotify, SMTP)
+- Enable/disable per channel
+- Test notification sending
+
+### Backup & Restore
+- **Backup**: One-click creates `.json.gz` containing DB + uploads + manifest
+- **Restore**: Upload backup file to restore entire system
+- Backup API: `POST /backup/create`, `POST /backup/restore`, `GET /backup/info`
+
+### UI Preferences
+- Theme selector: Light, Dark, System (DaisyUI themes)
+- Mobile responsive via DaisyUI drawer
+
+---
+
+## Task Management
+
+### Tasks
+- Full CRUD with: title, description, due date, priority (low/medium/high/urgent), status (pending/in_progress/done/cancelled)
+- **Entity linking**: Optional link to any entity (property, lease, tenant, owner, document, inventory)
+- **Categories**: Administrative, maintenance, legal, financial, document, other
+- **Assignment**: Tasks can be assigned to users
+- Task list with filters and sorting
+
+---
+
+## Background Jobs
+
+### Scheduled Jobs
+- **Rent generation**: Auto-generate monthly pending rent payments
+- **Document expiry**: Check and flag expiring/expired documents
+- **Legal monitoring**: Periodic RSS feed check for legal changes
+
+### Job Management
+- Manual trigger via API endpoints
+- Job scheduler runs in-process (no Redis)
+
+---
+
+## UI/UX
+
+### Layout
+- **Sidebar**: Navigation with section icons (dashboard, owners, properties, tenants, leases, rent, charges, documents, inventories, legal, AI, reports, settings)
+- **Topbar**: App name, global search, theme toggle, user avatar with role badge, logout
+- **Responsive**: DaisyUI drawer for mobile, responsive grid for all pages
+
+### Design System
+- DaisyUI v5 components only (no custom CSS)
+- Theme: Light (default), Dark, System
+- Icons: Lucide React
+- All text in French
+- Date/number formatting with `date-fns` French locale
+
+### Form Patterns
+- React Hook Form + Zod resolver for all forms
+- DaisyUI form components (input, select, textarea, file-input, toggle)
+- Inline validation with French error messages
+- Modal-based create/edit forms
+
+### Loading States
+- TanStack Query loading/error/empty state handling on all data pages
+- DaisyUI skeleton and loading components
+
+---
+
+## Dev Seed Data
+
+### Auto-Seeding
+- Runs automatically on server startup in non-production environments
+- Idempotent — each section checks if data already exists before inserting
+- Located at `apps/server/src/services/seed.ts` (~1600 lines)
+
+### Seed Data Coverage (16+ entity types)
+| Entity | Count | Notes |
+|---|---|---|
+| Users | 3 | admin, manager, viewer |
+| Owners | 5 | 2 individuals, 2 SCI, 1 company |
+| SCI Members | 5 | Members with share distribution |
+| Properties | 5 | T2 Paris, T3 Lyon, Studio Marseille, Maison Lyon, Local commercial |
+| Tenants | 5 | French and international tenants |
+| Leases | 7 | All types: residential, commercial, mobility; various statuses |
+| Rent Payments | ~80 | 12 months × 7 leases, various payment statuses |
+| Charges | ~20 | Multiple categories per property |
+| Inventories | 2 | Entry and exit with rooms, items, photos |
+| Documents | 20+ | All categories linked to various entities |
+| Document Import Jobs | 2 | One confirmed, one in review |
+| Tasks | 5 | Various priorities and categories |
+| Legal Updates | 3 | Detected, reviewed, applied statuses |
+| Notifications Config | 3 | ntfy, Gotify, SMTP configs |
+| AI Conversations | 2 | With message history |
+| Settings | 10+ | All configurable settings |
+
+### Human-Readable References in Seed
+- All 7 leases have leaseRef: BAIL-2023-001, BAIL-2023-002, BAIL-2024-001 through BAIL-2024-005

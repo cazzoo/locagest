@@ -1,0 +1,1029 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { type Lease, leaseUpdateSchema, type Property, type Tenant } from '@locagest/shared'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  ArrowLeft,
+  Banknote,
+  CheckCircle2,
+  PiggyBank,
+  RefreshCw,
+  Trash2,
+  XCircle,
+} from 'lucide-react'
+import { useRef, useState } from 'react'
+import { type SubmitHandler, useForm } from 'react-hook-form'
+import { Link, useNavigate, useParams } from 'react-router'
+import { z } from 'zod'
+import { api } from '../../lib/api-client.ts'
+import { formatCurrency, formatDate } from '../../lib/format.ts'
+import { unwrap } from '../../lib/unwrap.ts'
+import { DepositStatusBadge, LeaseStatusBadge, LeaseTypeBadge } from './index.tsx'
+
+type LeaseUpdateFormInput = z.input<typeof leaseUpdateSchema>
+type LeaseUpdateFormOutput = z.output<typeof leaseUpdateSchema>
+
+const terminateFormSchema = z.object({
+  reason: z.string().min(1, 'La raison est requise'),
+  terminationDate: z.coerce.date({ required_error: 'La date est requise' }),
+})
+
+type TerminateFormInput = z.input<typeof terminateFormSchema>
+type TerminateFormOutput = z.output<typeof terminateFormSchema>
+
+const renewFormSchema = z.object({
+  newStartDate: z.coerce.date({ required_error: 'La date de début est requise' }),
+  newEndDate: z.coerce.date().optional(),
+  newRentAmount: z.number().int().min(0).optional(),
+})
+
+type RenewFormInput = z.input<typeof renewFormSchema>
+type RenewFormOutput = z.output<typeof renewFormSchema>
+
+const returnDepositFormSchema = z.object({
+  returnDate: z.coerce.date({ required_error: 'La date est requise' }),
+})
+
+type ReturnDepositFormInput = z.input<typeof returnDepositFormSchema>
+type ReturnDepositFormOutput = z.output<typeof returnDepositFormSchema>
+
+type TabKey = 'info' | 'actions'
+
+function _toDateInputValue(value: Date | string | null | undefined): string {
+  if (value == null) return ''
+  const d = value instanceof Date ? value : new Date(value)
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toISOString().slice(0, 10)
+}
+
+function todayDate(): Date {
+  const d = new Date()
+  d.setHours(0, 0, 0, 0)
+  return d
+}
+
+export function LeaseDetailPage(): React.ReactElement {
+  const { id } = useParams<{ id: string }>()
+  const [activeTab, setActiveTab] = useState<TabKey>('info')
+
+  const leaseQuery = useQuery({
+    queryKey: ['leases', id],
+    queryFn: () => unwrap(api.get<Lease>(`/api/v1/leases/${id}`)),
+    enabled: typeof id === 'string' && id.length > 0,
+  })
+
+  const propertyQuery = useQuery({
+    queryKey: ['properties', leaseQuery.data?.propertyId],
+    queryFn: () => unwrap(api.get<Property>(`/api/v1/properties/${leaseQuery.data?.propertyId}`)),
+    enabled: Boolean(leaseQuery.data?.propertyId),
+  })
+
+  const tenantQuery = useQuery({
+    queryKey: ['tenants', leaseQuery.data?.tenantId],
+    queryFn: () => unwrap(api.get<Tenant>(`/api/v1/tenants/${leaseQuery.data?.tenantId}`)),
+    enabled: Boolean(leaseQuery.data?.tenantId),
+  })
+
+  if (leaseQuery.isLoading) {
+    return (
+      <div className="flex justify-center py-16">
+        <span className="loading loading-spinner loading-lg text-primary" />
+      </div>
+    )
+  }
+
+  if (leaseQuery.isError || !leaseQuery.data) {
+    return (
+      <div className="space-y-4">
+        <Link to="/leases" className="btn btn-ghost btn-sm">
+          <ArrowLeft className="w-4 h-4" />
+          Retour
+        </Link>
+        <div className="alert alert-error">
+          <span>
+            {leaseQuery.error instanceof Error ? leaseQuery.error.message : 'Bail introuvable'}
+          </span>
+        </div>
+      </div>
+    )
+  }
+
+  const lease = leaseQuery.data
+  const property = propertyQuery.data
+  const tenant = tenantQuery.data
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <Link to="/leases" className="btn btn-ghost btn-sm btn-square">
+            <ArrowLeft className="w-4 h-4" />
+          </Link>
+          <div>
+            <h1 className="text-2xl font-bold flex flex-wrap items-center gap-3">
+              Bail
+              <LeaseTypeBadge type={lease.type} />
+              <LeaseStatusBadge status={lease.status} />
+            </h1>
+            <p className="text-sm text-base-content/60">
+              {property ? (
+                <Link to={`/properties/${property.id}`} className="link link-hover">
+                  {property.name}
+                </Link>
+              ) : (
+                'Propriété —'
+              )}
+              {' · '}
+              {tenant ? (
+                <Link to={`/tenants/${tenant.id}`} className="link link-hover">
+                  {tenant.firstName} {tenant.lastName}
+                </Link>
+              ) : (
+                'Locataire —'
+              )}
+            </p>
+          </div>
+        </div>
+        <DeleteLeaseButton leaseId={lease.id} />
+      </div>
+
+      <LeaseStats lease={lease} />
+
+      <div role="tablist" className="tabs tabs-bordered">
+        <button
+          type="button"
+          role="tab"
+          className={`tab ${activeTab === 'info' ? 'tab-active' : ''}`}
+          onClick={() => setActiveTab('info')}
+        >
+          Informations
+        </button>
+        <button
+          type="button"
+          role="tab"
+          className={`tab ${activeTab === 'actions' ? 'tab-active' : ''}`}
+          onClick={() => setActiveTab('actions')}
+        >
+          Cycle de vie
+        </button>
+      </div>
+
+      {activeTab === 'info' && <LeaseInfoTab lease={lease} />}
+      {activeTab === 'actions' && <LeaseActionsTab lease={lease} />}
+    </div>
+  )
+}
+
+function LeaseStats({ lease }: { lease: Lease }): React.ReactElement {
+  return (
+    <div className="stats shadow w-full">
+      <div className="stat">
+        <div className="stat-title">Loyer mensuel</div>
+        <div className="stat-value text-primary text-2xl">{formatCurrency(lease.rentAmount)}</div>
+        <div className="stat-desc">+ {formatCurrency(lease.chargesAmount)} de charges</div>
+      </div>
+      <div className="stat">
+        <div className="stat-title">Dépôt de garantie</div>
+        <div className="stat-value text-secondary text-2xl">
+          {formatCurrency(lease.depositAmount)}
+        </div>
+        <div className="stat-desc">
+          <DepositStatusBadge status={lease.depositStatus} />
+        </div>
+      </div>
+      <div className="stat">
+        <div className="stat-title">Période</div>
+        <div className="stat-value text-base">{formatDate(lease.startDate)}</div>
+        <div className="stat-desc">au {formatDate(lease.endDate)}</div>
+      </div>
+      <div className="stat">
+        <div className="stat-title">Jour de paiement</div>
+        <div className="stat-value text-base">Le {lease.paymentDay}</div>
+        <div className="stat-desc">de chaque mois</div>
+      </div>
+    </div>
+  )
+}
+
+function LeaseInfoTab({ lease }: { lease: Lease }): React.ReactElement {
+  const queryClient = useQueryClient()
+
+  const leaseDefaults: LeaseUpdateFormInput = {
+    type: lease.type,
+    startDate: lease.startDate,
+    endDate: lease.endDate,
+    rentAmount: lease.rentAmount,
+    chargesAmount: lease.chargesAmount,
+    depositAmount: lease.depositAmount ?? undefined,
+    paymentDay: lease.paymentDay,
+    indexationType: lease.indexationType ?? undefined,
+    managedByThirdParty: lease.managedByThirdParty,
+    thirdPartyManagerName: lease.thirdPartyManagerName ?? '',
+    thirdPartyManagerFeesPct: lease.thirdPartyManagerFeesPct ?? undefined,
+    notes: lease.notes ?? '',
+  }
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors, isDirty, isSubmitting },
+  } = useForm<LeaseUpdateFormInput, unknown, LeaseUpdateFormOutput>({
+    resolver: zodResolver(leaseUpdateSchema),
+    defaultValues: leaseDefaults,
+  })
+
+  const updateMutation = useMutation({
+    mutationFn: async (input: LeaseUpdateFormOutput) =>
+      unwrap(api.put<Lease>(`/api/v1/leases/${lease.id}`, input)),
+    onSuccess: (updated) => {
+      queryClient.invalidateQueries({ queryKey: ['leases'] })
+      queryClient.invalidateQueries({ queryKey: ['leases', lease.id] })
+      reset({
+        type: updated.type,
+        startDate: updated.startDate,
+        endDate: updated.endDate,
+        rentAmount: updated.rentAmount,
+        chargesAmount: updated.chargesAmount,
+        depositAmount: updated.depositAmount ?? undefined,
+        paymentDay: updated.paymentDay,
+        indexationType: updated.indexationType ?? undefined,
+        managedByThirdParty: updated.managedByThirdParty,
+        thirdPartyManagerName: updated.thirdPartyManagerName ?? '',
+        thirdPartyManagerFeesPct: updated.thirdPartyManagerFeesPct ?? undefined,
+        notes: updated.notes ?? '',
+      })
+    },
+  })
+
+  const onSubmit: SubmitHandler<LeaseUpdateFormOutput> = (values) => {
+    updateMutation.mutate(values)
+  }
+
+  return (
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+      <div className="card bg-base-100 border border-base-300">
+        <div className="card-body space-y-4">
+          {updateMutation.isError && (
+            <div className="alert alert-error">
+              <span>
+                {updateMutation.error instanceof Error
+                  ? updateMutation.error.message
+                  : 'Erreur lors de la mise à jour'}
+              </span>
+            </div>
+          )}
+          {updateMutation.isSuccess && !isDirty && (
+            <div className="alert alert-success">
+              <span>Bail mis à jour</span>
+            </div>
+          )}
+
+          <h2 className="font-semibold">Caractéristiques</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="form-control">
+              <label className="label" htmlFor="l-type">
+                <span className="label-text">Type de bail</span>
+              </label>
+              <select id="l-type" className="select select-bordered w-full" {...register('type')}>
+                <option value="residential">Résidentiel (nu)</option>
+                <option value="commercial">Commercial</option>
+                <option value="seasonal">Saisonnière</option>
+                <option value="mobility">Mobilité</option>
+              </select>
+            </div>
+
+            <div className="form-control">
+              <label className="label" htmlFor="l-paymentDay">
+                <span className="label-text">Jour de paiement (1-31)</span>
+              </label>
+              <input
+                id="l-paymentDay"
+                type="number"
+                min={1}
+                max={31}
+                className="input input-bordered w-full"
+                {...register('paymentDay', { valueAsNumber: true })}
+              />
+            </div>
+
+            <div className="form-control">
+              <label className="label" htmlFor="l-startDate">
+                <span className="label-text">Date de début</span>
+              </label>
+              <input
+                id="l-startDate"
+                type="date"
+                className="input input-bordered w-full"
+                {...register('startDate', {
+                  setValueAs: (v: string) => (v === '' ? undefined : new Date(`${v}T00:00:00`)),
+                })}
+              />
+              {errors.startDate && (
+                <span className="label-text-alt text-error mt-1">{errors.startDate.message}</span>
+              )}
+            </div>
+
+            <div className="form-control">
+              <label className="label" htmlFor="l-endDate">
+                <span className="label-text">Date de fin</span>
+              </label>
+              <input
+                id="l-endDate"
+                type="date"
+                className="input input-bordered w-full"
+                {...register('endDate', {
+                  setValueAs: (v: string) => (v === '' ? undefined : new Date(`${v}T00:00:00`)),
+                })}
+              />
+            </div>
+          </div>
+
+          <div className="divider my-0" />
+          <h2 className="font-semibold">Loyer et charges</h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="form-control">
+              <label className="label" htmlFor="l-rentAmount">
+                <span className="label-text">Loyer (en centimes)</span>
+              </label>
+              <input
+                id="l-rentAmount"
+                type="number"
+                min={0}
+                className="input input-bordered w-full"
+                {...register('rentAmount', { valueAsNumber: true })}
+              />
+              <span className="label-text-alt text-base-content/60 mt-1">
+                Actuellement : {formatCurrency(lease.rentAmount)}
+              </span>
+            </div>
+
+            <div className="form-control">
+              <label className="label" htmlFor="l-chargesAmount">
+                <span className="label-text">Charges (en centimes)</span>
+              </label>
+              <input
+                id="l-chargesAmount"
+                type="number"
+                min={0}
+                className="input input-bordered w-full"
+                {...register('chargesAmount', { valueAsNumber: true })}
+              />
+              <span className="label-text-alt text-base-content/60 mt-1">
+                Actuellement : {formatCurrency(lease.chargesAmount)}
+              </span>
+            </div>
+
+            <div className="form-control">
+              <label className="label" htmlFor="l-depositAmount">
+                <span className="label-text">Dépôt (en centimes)</span>
+              </label>
+              <input
+                id="l-depositAmount"
+                type="number"
+                min={0}
+                className="input input-bordered w-full"
+                {...register('depositAmount', {
+                  setValueAs: (v: string) =>
+                    v === '' || Number.isNaN(Number(v)) ? undefined : Number(v),
+                })}
+              />
+              {lease.depositAmount != null && (
+                <span className="label-text-alt text-base-content/60 mt-1">
+                  Actuellement : {formatCurrency(lease.depositAmount)}
+                </span>
+              )}
+            </div>
+
+            <div className="form-control">
+              <label className="label" htmlFor="l-indexationType">
+                <span className="label-text">Indexation</span>
+              </label>
+              <select
+                id="l-indexationType"
+                className="select select-bordered w-full"
+                {...register('indexationType', {
+                  setValueAs: (v: string) => (v === '' ? undefined : (v as 'irl' | 'none')),
+                })}
+              >
+                <option value="">—</option>
+                <option value="irl">IRL</option>
+                <option value="none">Aucune</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="divider my-0" />
+          <h2 className="font-semibold">Gestion mandataire</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="form-control md:col-span-2">
+              <label className="label cursor-pointer justify-start gap-3">
+                <input
+                  type="checkbox"
+                  className="checkbox checkbox-primary"
+                  {...register('managedByThirdParty')}
+                />
+                <span className="label-text">Géré par un mandataire</span>
+              </label>
+            </div>
+
+            <div className="form-control">
+              <label className="label" htmlFor="l-thirdPartyManagerName">
+                <span className="label-text">Nom du mandataire</span>
+              </label>
+              <input
+                id="l-thirdPartyManagerName"
+                type="text"
+                className="input input-bordered w-full"
+                {...register('thirdPartyManagerName')}
+              />
+            </div>
+
+            <div className="form-control">
+              <label className="label" htmlFor="l-thirdPartyManagerFeesPct">
+                <span className="label-text">Honoraires (%)</span>
+              </label>
+              <input
+                id="l-thirdPartyManagerFeesPct"
+                type="number"
+                step="0.01"
+                min={0}
+                max={100}
+                className="input input-bordered w-full"
+                {...register('thirdPartyManagerFeesPct', {
+                  setValueAs: (v: string) =>
+                    v === '' || Number.isNaN(Number(v)) ? undefined : Number(v),
+                })}
+              />
+            </div>
+
+            <div className="form-control md:col-span-2">
+              <label className="label" htmlFor="l-notes">
+                <span className="label-text">Notes</span>
+              </label>
+              <textarea
+                id="l-notes"
+                className="textarea textarea-bordered w-full"
+                rows={4}
+                {...register('notes')}
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end">
+            <button type="submit" className="btn btn-primary" disabled={!isDirty || isSubmitting}>
+              {isSubmitting && <span className="loading loading-spinner loading-sm" />}
+              Enregistrer
+            </button>
+          </div>
+        </div>
+      </div>
+    </form>
+  )
+}
+
+function LeaseActionsTab({ lease }: { lease: Lease }): React.ReactElement {
+  const terminateModalRef = useRef<HTMLDialogElement>(null)
+  const renewModalRef = useRef<HTMLDialogElement>(null)
+  const returnDepositModalRef = useRef<HTMLDialogElement>(null)
+  const queryClient = useQueryClient()
+
+  const invalidate = () => {
+    queryClient.invalidateQueries({ queryKey: ['leases'] })
+    queryClient.invalidateQueries({ queryKey: ['leases', lease.id] })
+  }
+
+  const activateMutation = useMutation({
+    mutationFn: async () => unwrap(api.post<Lease>(`/api/v1/leases/${lease.id}/activate`)),
+    onSuccess: invalidate,
+  })
+
+  const collectDepositMutation = useMutation({
+    mutationFn: async () => unwrap(api.post<Lease>(`/api/v1/leases/${lease.id}/collect-deposit`)),
+    onSuccess: invalidate,
+  })
+
+  const canActivate = lease.status === 'draft'
+  const canTerminate = lease.status === 'active'
+  const canRenew = lease.status === 'active' || lease.status === 'terminated'
+  const canCollectDeposit = lease.status === 'active' && lease.depositStatus === 'pending'
+  const canReturnDeposit =
+    lease.depositStatus === 'collected' || lease.depositStatus === 'partially_returned'
+
+  const lastError = activateMutation.error ?? collectDepositMutation.error ?? null
+
+  return (
+    <div className="space-y-6">
+      <LifecycleTimeline lease={lease} />
+
+      {lastError && (
+        <div className="alert alert-error">
+          <span>{lastError instanceof Error ? lastError.message : 'Erreur'}</span>
+        </div>
+      )}
+
+      <div className="card bg-base-100 border border-base-300">
+        <div className="card-body">
+          <h2 className="card-title">Actions sur le bail</h2>
+          <p className="text-sm text-base-content/60">
+            Les actions disponibles dépendent du statut actuel du bail.
+          </p>
+
+          <div className="flex flex-wrap gap-3 mt-2">
+            {canActivate && (
+              <button
+                type="button"
+                className="btn btn-success"
+                onClick={() => {
+                  if (window.confirm('Activer ce bail ?')) {
+                    activateMutation.mutate()
+                  }
+                }}
+                disabled={activateMutation.isPending}
+              >
+                {activateMutation.isPending ? (
+                  <span className="loading loading-spinner loading-sm" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4" />
+                )}
+                Activer le bail
+              </button>
+            )}
+
+            {canTerminate && (
+              <button
+                type="button"
+                className="btn btn-error"
+                onClick={() => terminateModalRef.current?.showModal()}
+              >
+                <XCircle className="w-4 h-4" />
+                Résilier
+              </button>
+            )}
+
+            {canRenew && (
+              <button
+                type="button"
+                className="btn btn-info"
+                onClick={() => renewModalRef.current?.showModal()}
+              >
+                <RefreshCw className="w-4 h-4" />
+                Renouveler
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="card bg-base-100 border border-base-300">
+        <div className="card-body">
+          <h2 className="card-title flex items-center gap-2">
+            <PiggyBank className="w-5 h-5" />
+            Dépôt de garantie
+          </h2>
+          <div className="flex items-center gap-3">
+            <span className="text-sm text-base-content/60">Montant :</span>
+            <span className="font-bold">{formatCurrency(lease.depositAmount)}</span>
+            <DepositStatusBadge status={lease.depositStatus} />
+          </div>
+          {lease.depositReturnDate && (
+            <p className="text-sm text-base-content/60">
+              Restitué le {formatDate(lease.depositReturnDate)}
+            </p>
+          )}
+
+          <div className="flex flex-wrap gap-3 mt-2">
+            {canCollectDeposit && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  if (window.confirm('Confirmer l’encaissement du dépôt de garantie ?')) {
+                    collectDepositMutation.mutate()
+                  }
+                }}
+                disabled={collectDepositMutation.isPending}
+              >
+                {collectDepositMutation.isPending ? (
+                  <span className="loading loading-spinner loading-sm" />
+                ) : (
+                  <Banknote className="w-4 h-4" />
+                )}
+                Encaisser le dépôt
+              </button>
+            )}
+
+            {canReturnDeposit && (
+              <button
+                type="button"
+                className="btn btn-info"
+                onClick={() => returnDepositModalRef.current?.showModal()}
+              >
+                <Banknote className="w-4 h-4" />
+                Restituer le dépôt
+              </button>
+            )}
+
+            {!canCollectDeposit && !canReturnDeposit && (
+              <p className="text-sm text-base-content/60">Aucune action disponible sur le dépôt.</p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <TerminateLeaseModal modalRef={terminateModalRef} leaseId={lease.id} />
+      <RenewLeaseModal modalRef={renewModalRef} leaseId={lease.id} />
+      <ReturnDepositModal modalRef={returnDepositModalRef} leaseId={lease.id} />
+    </div>
+  )
+}
+
+function LifecycleTimeline({ lease }: { lease: Lease }): React.ReactElement {
+  return (
+    <ul className="steps w-full">
+      <li className="step step-primary">Brouillon</li>
+      <li
+        className={`step ${
+          lease.status === 'active' || lease.status === 'terminated' || lease.status === 'renewed'
+            ? 'step-primary'
+            : ''
+        }`}
+      >
+        Actif
+      </li>
+      <li
+        className={`step ${
+          lease.status === 'terminated' || lease.status === 'renewed' ? 'step-primary' : ''
+        }`}
+      >
+        Résilié ou renouvelé
+      </li>
+    </ul>
+  )
+}
+
+function TerminateLeaseModal({
+  modalRef,
+  leaseId,
+}: {
+  modalRef: React.RefObject<HTMLDialogElement | null>
+  leaseId: string
+}): React.ReactElement {
+  const queryClient = useQueryClient()
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<TerminateFormInput, unknown, TerminateFormOutput>({
+    resolver: zodResolver(terminateFormSchema),
+    defaultValues: {
+      terminationDate: todayDate(),
+      reason: '',
+    } as TerminateFormInput,
+  })
+
+  const terminateMutation = useMutation({
+    mutationFn: async (input: TerminateFormOutput) =>
+      unwrap(api.post<Lease>(`/api/v1/leases/${leaseId}/terminate`, input)),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['leases'] })
+      queryClient.invalidateQueries({ queryKey: ['leases', leaseId] })
+      reset()
+      modalRef.current?.close()
+    },
+  })
+
+  const onSubmit: SubmitHandler<TerminateFormOutput> = (values) => {
+    terminateMutation.mutate(values)
+  }
+
+  return (
+    <dialog ref={modalRef} className="modal">
+      <div className="modal-box">
+        <h3 className="font-bold text-lg mb-4">Résilier le bail</h3>
+
+        {terminateMutation.isError && (
+          <div className="alert alert-error mb-4">
+            <span>
+              {terminateMutation.error instanceof Error
+                ? terminateMutation.error.message
+                : 'Erreur lors de la résiliation'}
+            </span>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <div className="form-control">
+            <label className="label" htmlFor="term-date">
+              <span className="label-text">Date de résiliation</span>
+            </label>
+            <input
+              id="term-date"
+              type="date"
+              className="input input-bordered w-full"
+              {...register('terminationDate', {
+                setValueAs: (v: string) => (v === '' ? undefined : new Date(`${v}T00:00:00`)),
+              })}
+            />
+            {errors.terminationDate && (
+              <span className="label-text-alt text-error mt-1">
+                {errors.terminationDate.message}
+              </span>
+            )}
+          </div>
+
+          <div className="form-control">
+            <label className="label" htmlFor="term-reason">
+              <span className="label-text">Motif</span>
+            </label>
+            <textarea
+              id="term-reason"
+              className="textarea textarea-bordered w-full"
+              rows={3}
+              placeholder="Ex. Préavis donné par le locataire"
+              {...register('reason')}
+            />
+            {errors.reason && (
+              <span className="label-text-alt text-error mt-1">{errors.reason.message}</span>
+            )}
+          </div>
+
+          <div className="modal-action">
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => {
+                reset()
+                modalRef.current?.close()
+              }}
+            >
+              Annuler
+            </button>
+            <button type="submit" className="btn btn-error" disabled={isSubmitting}>
+              {isSubmitting && <span className="loading loading-spinner loading-sm" />}
+              Confirmer la résiliation
+            </button>
+          </div>
+        </form>
+      </div>
+      <form method="dialog" className="modal-backdrop">
+        <button type="submit">close</button>
+      </form>
+    </dialog>
+  )
+}
+
+function RenewLeaseModal({
+  modalRef,
+  leaseId,
+}: {
+  modalRef: React.RefObject<HTMLDialogElement | null>
+  leaseId: string
+}): React.ReactElement {
+  const queryClient = useQueryClient()
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<RenewFormInput, unknown, RenewFormOutput>({
+    resolver: zodResolver(renewFormSchema),
+    defaultValues: {
+      newStartDate: todayDate(),
+    } as RenewFormInput,
+  })
+
+  const renewMutation = useMutation({
+    mutationFn: async (input: RenewFormOutput) =>
+      unwrap(api.post<Lease>(`/api/v1/leases/${leaseId}/renew`, input)),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['leases'] })
+      queryClient.invalidateQueries({ queryKey: ['leases', leaseId] })
+      reset()
+      modalRef.current?.close()
+    },
+  })
+
+  const onSubmit: SubmitHandler<RenewFormOutput> = (values) => {
+    renewMutation.mutate(values)
+  }
+
+  return (
+    <dialog ref={modalRef} className="modal">
+      <div className="modal-box">
+        <h3 className="font-bold text-lg mb-4">Renouveler le bail</h3>
+
+        <div className="alert alert-info mb-4">
+          <span>
+            Un nouveau bail sera créé avec les mêmes caractéristiques. L'ancien bail sera marqué
+            comme renouvelé.
+          </span>
+        </div>
+
+        {renewMutation.isError && (
+          <div className="alert alert-error mb-4">
+            <span>
+              {renewMutation.error instanceof Error
+                ? renewMutation.error.message
+                : 'Erreur lors du renouvellement'}
+            </span>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <div className="form-control">
+            <label className="label" htmlFor="renew-startDate">
+              <span className="label-text">Nouvelle date de début</span>
+            </label>
+            <input
+              id="renew-startDate"
+              type="date"
+              className="input input-bordered w-full"
+              {...register('newStartDate', {
+                setValueAs: (v: string) => (v === '' ? undefined : new Date(`${v}T00:00:00`)),
+              })}
+            />
+            {errors.newStartDate && (
+              <span className="label-text-alt text-error mt-1">{errors.newStartDate.message}</span>
+            )}
+          </div>
+
+          <div className="form-control">
+            <label className="label" htmlFor="renew-endDate">
+              <span className="label-text">Nouvelle date de fin (optionnel)</span>
+            </label>
+            <input
+              id="renew-endDate"
+              type="date"
+              className="input input-bordered w-full"
+              {...register('newEndDate', {
+                setValueAs: (v: string) => (v === '' ? undefined : new Date(`${v}T00:00:00`)),
+              })}
+            />
+          </div>
+
+          <div className="form-control">
+            <label className="label" htmlFor="renew-rent">
+              <span className="label-text">Nouveau loyer (en centimes, optionnel)</span>
+            </label>
+            <input
+              id="renew-rent"
+              type="number"
+              min={0}
+              className="input input-bordered w-full"
+              {...register('newRentAmount', {
+                setValueAs: (v: string) =>
+                  v === '' || Number.isNaN(Number(v)) ? undefined : Number(v),
+              })}
+            />
+          </div>
+
+          <div className="modal-action">
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => {
+                reset()
+                modalRef.current?.close()
+              }}
+            >
+              Annuler
+            </button>
+            <button type="submit" className="btn btn-info" disabled={isSubmitting}>
+              {isSubmitting && <span className="loading loading-spinner loading-sm" />}
+              Renouveler
+            </button>
+          </div>
+        </form>
+      </div>
+      <form method="dialog" className="modal-backdrop">
+        <button type="submit">close</button>
+      </form>
+    </dialog>
+  )
+}
+
+function ReturnDepositModal({
+  modalRef,
+  leaseId,
+}: {
+  modalRef: React.RefObject<HTMLDialogElement | null>
+  leaseId: string
+}): React.ReactElement {
+  const queryClient = useQueryClient()
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<ReturnDepositFormInput, unknown, ReturnDepositFormOutput>({
+    resolver: zodResolver(returnDepositFormSchema),
+    defaultValues: {
+      returnDate: todayDate(),
+    } as ReturnDepositFormInput,
+  })
+
+  const returnMutation = useMutation({
+    mutationFn: async (input: ReturnDepositFormOutput) =>
+      unwrap(api.post<Lease>(`/api/v1/leases/${leaseId}/return-deposit`, input)),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['leases'] })
+      queryClient.invalidateQueries({ queryKey: ['leases', leaseId] })
+      reset()
+      modalRef.current?.close()
+    },
+  })
+
+  const onSubmit: SubmitHandler<ReturnDepositFormOutput> = (values) => {
+    returnMutation.mutate(values)
+  }
+
+  return (
+    <dialog ref={modalRef} className="modal">
+      <div className="modal-box">
+        <h3 className="font-bold text-lg mb-4">Restituer le dépôt de garantie</h3>
+
+        {returnMutation.isError && (
+          <div className="alert alert-error mb-4">
+            <span>
+              {returnMutation.error instanceof Error
+                ? returnMutation.error.message
+                : 'Erreur lors de la restitution'}
+            </span>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <div className="form-control">
+            <label className="label" htmlFor="return-date">
+              <span className="label-text">Date de restitution</span>
+            </label>
+            <input
+              id="return-date"
+              type="date"
+              className="input input-bordered w-full"
+              {...register('returnDate', {
+                setValueAs: (v: string) => (v === '' ? undefined : new Date(`${v}T00:00:00`)),
+              })}
+            />
+            {errors.returnDate && (
+              <span className="label-text-alt text-error mt-1">{errors.returnDate.message}</span>
+            )}
+          </div>
+
+          <div className="modal-action">
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => {
+                reset()
+                modalRef.current?.close()
+              }}
+            >
+              Annuler
+            </button>
+            <button type="submit" className="btn btn-info" disabled={isSubmitting}>
+              {isSubmitting && <span className="loading loading-spinner loading-sm" />}
+              Confirmer la restitution
+            </button>
+          </div>
+        </form>
+      </div>
+      <form method="dialog" className="modal-backdrop">
+        <button type="submit">close</button>
+      </form>
+    </dialog>
+  )
+}
+
+function DeleteLeaseButton({ leaseId }: { leaseId: string }): React.ReactElement {
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+
+  const deleteMutation = useMutation({
+    mutationFn: async () => unwrap(api.delete<{ deleted: true }>(`/api/v1/leases/${leaseId}`)),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['leases'] })
+      navigate('/leases')
+    },
+  })
+
+  return (
+    <button
+      type="button"
+      className="btn btn-error btn-outline btn-sm"
+      onClick={() => {
+        if (window.confirm('Supprimer définitivement ce bail ?')) {
+          deleteMutation.mutate()
+        }
+      }}
+      disabled={deleteMutation.isPending}
+    >
+      <Trash2 className="w-4 h-4" />
+      Supprimer
+    </button>
+  )
+}

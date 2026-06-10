@@ -1,0 +1,56 @@
+import {
+  BarChart3,
+  Brain,
+  Building2,
+  ClipboardList,
+  FileSpreadsheet,
+  FileText,
+  Home,
+  Receipt,
+  Scale,
+  Settings,
+  UserCircle,
+  Users,
+} from 'lucide-react'
+import { NavLink } from 'react-router'
+
+const NAV_ITEMS = [
+  { to: '/', label: 'Tableau de bord', icon: Home },
+  { to: '/properties', label: 'Propriétés', icon: Building2 },
+  { to: '/tenants', label: 'Locataires', icon: UserCircle },
+  { to: '/leases', label: 'Baux', icon: FileText },
+  { to: '/rent', label: 'Loyers', icon: Receipt },
+  { to: '/charges', label: 'Charges', icon: FileSpreadsheet },
+  { to: '/documents', label: 'Documents', icon: ClipboardList },
+  { to: '/inventories', label: 'États des lieux', icon: ClipboardList },
+  { to: '/legal', label: 'Réglementation', icon: Scale },
+  { to: '/ai', label: 'Assistant IA', icon: Brain },
+  { to: '/reports', label: 'Rapports', icon: BarChart3 },
+  { to: '/owners', label: 'Propriétaires', icon: Users },
+  { to: '/settings', label: 'Paramètres', icon: Settings },
+] as const
+
+export function Sidebar(): React.ReactElement {
+  return (
+    <aside className="bg-base-200 min-h-screen w-64">
+      <div className="p-4 mb-2">
+        <h1 className="text-xl font-bold text-primary">LocaGest</h1>
+        <p className="text-xs text-base-content/50">Gestion locative</p>
+      </div>
+      <ul className="menu menu-md w-full gap-1 px-2">
+        {NAV_ITEMS.map((item) => (
+          <li key={item.to}>
+            <NavLink
+              to={item.to}
+              className={({ isActive }) => `flex items-center gap-3 ${isActive ? 'active' : ''}`}
+              end={item.to === '/'}
+            >
+              <item.icon className="w-4 h-4" />
+              {item.label}
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+    </aside>
+  )
+}

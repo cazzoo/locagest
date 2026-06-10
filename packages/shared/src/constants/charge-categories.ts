@@ -1,0 +1,31 @@
+export const CHARGE_CATEGORIES = [
+  'electricity',
+  'gas',
+  'water',
+  'internet',
+  'insurance',
+  'property_tax',
+  'housing_tax',
+  'copropriety_fees',
+  'maintenance',
+  'repair',
+  'management_fees',
+  'dpe',
+  'other',
+] as const
+
+export const CHARGE_CATEGORY_LABELS: Record<string, string> = {
+  electricity: 'Électricité',
+  gas: 'Gaz',
+  water: 'Eau',
+  internet: 'Internet',
+  insurance: 'Assurance',
+  property_tax: 'Taxe foncière',
+  housing_tax: "Taxe d'habitation",
+  copropriety_fees: 'Charges de copropriété',
+  maintenance: 'Entretien',
+  repair: 'Réparation',
+  management_fees: 'Honoraires de gestion',
+  dpe: 'Diagnostic énergétique',
+  other: 'Autre',
+}

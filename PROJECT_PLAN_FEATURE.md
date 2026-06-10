@@ -1,0 +1,55 @@
+# LocaGest — Feature Roadmap
+
+> Tracks planned vs implemented features.
+> When a feature is implemented, move it to the "implemented" section and update FEATURES.md.
+
+## Features to add
+
+### High Priority
+- **AI Tax Assistant** — Guide through French rental income declaration (2044, 2042), calculate net taxable income per property, identify applicable deductions, SCI-specific tax guidance
+- **Bilan Comptable** — Generate annual accounting reports per owner/SCI: income statement, balance sheet, member distribution, exportable as PDF
+- **IRL Auto-Update** — Automatic quarterly IRL index fetch from INSEE, apply rent indexation to eligible leases, generate indexation notices
+
+### Medium Priority
+- **Quittance de Loyer Generation** — One-click rent receipt PDF generation per payment, batch generation for a month, email delivery to tenant
+- **Lease Document Generation** — Auto-generate lease contracts from property + tenant data, clause library, PDF output with signatures
+- **Charge Régularisation** — Annual charge regularization calculation per lease, compare provision vs actual, generate regularisation letter
+- **E2E Test Suite** — Cypress/Playwright tests covering critical user flows: auth, CRUD for all entities, document upload, inventory wizard, report generation
+- **Dashboard Calendar View** — Calendar showing lease events (start, end, renewal dates), rent due dates, document expiries, task deadlines
+- **Multi-tenant Email** — Send emails directly to tenants (rent reminders, document requests, lease notices) with templates
+
+### Low Priority / Nice-to-have
+- **Keyboard Shortcuts** — Global keyboard shortcuts for navigation, search, common actions
+- **Auto-backup Scheduling** — Scheduled weekly backups with retention policy and auto-purge
+- **Deployment Guide** — Docker setup, deployment instructions, environment configuration guide
+- **Mobile App / PWA** — Progressive Web App with offline support for inventory photo capture
+- **Document OCR** — Full OCR pipeline for scanned documents with text extraction and search indexing
+- **Payment Integration** — Stripe/GoCardless integration for automated rent collection
+- **Copropriété Management** — Track copropriété fees, votes, AG decisions, works planning
+- **Energy Performance Tracking** — Monitor DPE evolution, alert on upcoming compliance deadlines (Loi Climat)
+- **Guarantor Management** — Dedicated guarantor entity with documents, income verification, Visale integration
+- **Data Import/Export** — Bulk import from spreadsheet, export all data as structured JSON/CSV
+
+## Features implemented
+
+- **Authentication & User Management** — Session-based auth, role-based access (admin/manager/viewer), dev quick-login, initial setup wizard
+- **Owner Management** — Full CRUD for individuals, SCI, companies, indivision with nested SCI member management
+- **Property Management** — Full CRUD with detailed fields, DPE diagnostics, multi-owner support with ownership repartition visualization, third-party manager tracking
+- **Tenant Management** — Full CRUD with financial info, guarantor tracking, document linking
+- **Lease Management** — Full lifecycle (draft→active→terminated/renewed), human-readable refs (BAIL-YYYY-NNN), IRL indexation tracking, deposit management, all lease types (residential, furnished, mobility, commercial)
+- **Rent & Financial Tracking** — Monthly rent auto-generation, payment recording, late fee calculation, charge management with categories and recurring tracking
+- **Document Management** — Full CRUD with 27 categories, entity linking (tenant/property/lease/owner), status workflow, expiry tracking, file upload/download/preview, document request workflow
+- **Document Import with AI** — Agentic workflow: upload → LLM analysis → entity matching → user review → confirm. Supports retry, delete, background analysis with auto-polling
+- **État des Lieux (Inventory)** — Full CRUD with rooms/items hierarchy, photo attachments, signature capture, PDF generation (PDFKit), entry/exit comparison, pre-filled templates per property type
+- **Notification System** — Multi-channel adapter pattern (ntfy.sh, Gotify, SMTP), configurable per channel, automatic triggers for key events, notification log
+- **AI / LLM Integration** — Provider-agnostic (OpenAI/Anthropic/Mistral) via Vercel AI SDK v6, contextual chat assistant, lease analysis, letter drafting, document review, encrypted API key storage
+- **French Legal Update Engine** — RSS monitoring (service-public.fr, ANIL, INC), change detection via content hashing, LLM-powered analysis, approval workflow (detected→reviewed→approved→applied), manual update entry
+- **Reporting & Tax** — Annual income/charge reports per property, owner distribution reports, CSV export, dashboard KPIs, fiscal year management
+- **Dashboard** — Stats cards, financial overview, alerts (overdue rent, expiring docs, upcoming lease ends), recent activity
+- **Global Search** — Search across all entity types from topbar
+- **Settings** — App config, LLM provider/key/model, notification channel config, backup/restore, theme selection
+- **Task Management** — CRUD with priority, status, entity linking, categories, user assignment
+- **Backup & Restore** — One-click backup (DB + uploads as .json.gz), restore from backup file
+- **Exhaustive Dev Seed** — Auto-seeds 16+ entity types on startup, idempotent, realistic French rental data (~1600 lines)
+- **Dark Mode** — Theme toggle (light/dark/system) using DaisyUI themes
+- **Mobile Responsive** — DaisyUI drawer sidebar, responsive grid layout

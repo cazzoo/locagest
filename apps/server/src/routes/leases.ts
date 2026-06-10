@@ -1,0 +1,153 @@
+import { zValidator } from '@hono/zod-validator'
+import { leaseCreateSchema, leaseUpdateSchema } from '@locagest/shared'
+import { Hono } from 'hono'
+import { z } from 'zod'
+import { requireAuth } from '../middleware/auth.ts'
+import * as leaseService from '../services/leases.ts'
+
+const leaseActionSchema = z.object({
+  reason: z.string().min(1, 'La raison est requise'),
+  terminationDate: z.coerce.date({ required_error: 'La date de résiliation est requise' }),
+})
+
+const leaseRenewSchema = z.object({
+  newStartDate: z.coerce.date({ required_error: 'La date de début est requise' }),
+  newEndDate: z.coerce.date().optional().nullable(),
+  newRentAmount: z.number().int().min(0).optional(),
+})
+
+const leaseRoutes = new Hono()
+
+leaseRoutes.get('/', requireAuth, async (c) => {
+  const propertyId = c.req.query('propertyId')
+  const tenantId = c.req.query('tenantId')
+  const status = c.req.query('status')
+  const list = await leaseService.listLeases({ propertyId, tenantId, status })
+  return c.json({ ok: true, data: list })
+})
+
+leaseRoutes.get('/:id', requireAuth, async (c) => {
+  const id = c.req.param('id')
+  const lease = await leaseService.getLease(id)
+  if (!lease) {
+    return c.json({ ok: false, error: { code: 'NOT_FOUND', message: 'Bail introuvable' } }, 404)
+  }
+  return c.json({ ok: true, data: lease })
+})
+
+leaseRoutes.post('/', requireAuth, zValidator('json', leaseCreateSchema), async (c) => {
+  const input = c.req.valid('json')
+  const lease = await leaseService.createLease(input)
+  return c.json({ ok: true, data: lease }, 201)
+})
+
+leaseRoutes.put('/:id', requireAuth, zValidator('json', leaseUpdateSchema), async (c) => {
+  const id = c.req.param('id')
+  const input = c.req.valid('json')
+  const lease = await leaseService.updateLease(id, input)
+  if (!lease) {
+    return c.json({ ok: false, error: { code: 'NOT_FOUND', message: 'Bail introuvable' } }, 404)
+  }
+  return c.json({ ok: true, data: lease })
+})
+
+leaseRoutes.post('/:id/activate', requireAuth, async (c) => {
+  const id = c.req.param('id')
+  try {
+    const lease = await leaseService.activateLease(id)
+    if (!lease) {
+      return c.json({ ok: false, error: { code: 'NOT_FOUND', message: 'Bail introuvable' } }, 404)
+    }
+    return c.json({ ok: true, data: lease })
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Erreur lors de l'activation"
+    return c.json({ ok: false, error: { code: 'INVALID_TRANSITION', message } }, 400)
+  }
+})
+
+leaseRoutes.post(
+  '/:id/terminate',
+  requireAuth,
+  zValidator('json', leaseActionSchema),
+  async (c) => {
+    const id = c.req.param('id')
+    const { reason, terminationDate } = c.req.valid('json')
+    try {
+      const lease = await leaseService.terminateLease(id, reason, terminationDate)
+      if (!lease) {
+        return c.json({ ok: false, error: { code: 'NOT_FOUND', message: 'Bail introuvable' } }, 404)
+      }
+      return c.json({ ok: true, data: lease })
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Erreur lors de la résiliation'
+      return c.json({ ok: false, error: { code: 'INVALID_TRANSITION', message } }, 400)
+    }
+  },
+)
+
+leaseRoutes.post('/:id/renew', requireAuth, zValidator('json', leaseRenewSchema), async (c) => {
+  const id = c.req.param('id')
+  const { newStartDate, newEndDate, newRentAmount } = c.req.valid('json')
+  try {
+    const lease = await leaseService.renewLease(
+      id,
+      newStartDate,
+      newEndDate ?? undefined,
+      newRentAmount,
+    )
+    if (!lease) {
+      return c.json({ ok: false, error: { code: 'NOT_FOUND', message: 'Bail introuvable' } }, 404)
+    }
+    return c.json({ ok: true, data: lease }, 201)
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Erreur lors du renouvellement'
+    return c.json({ ok: false, error: { code: 'INVALID_TRANSITION', message } }, 400)
+  }
+})
+
+leaseRoutes.post('/:id/collect-deposit', requireAuth, async (c) => {
+  const id = c.req.param('id')
+  try {
+    const lease = await leaseService.collectDeposit(id)
+    if (!lease) {
+      return c.json({ ok: false, error: { code: 'NOT_FOUND', message: 'Bail introuvable' } }, 404)
+    }
+    return c.json({ ok: true, data: lease })
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Erreur lors de l'encaissement"
+    return c.json({ ok: false, error: { code: 'INVALID_STATE', message } }, 400)
+  }
+})
+
+leaseRoutes.post(
+  '/:id/return-deposit',
+  requireAuth,
+  zValidator(
+    'json',
+    z.object({
+      returnDate: z.coerce.date({ required_error: 'La date de restitution est requise' }),
+    }),
+  ),
+  async (c) => {
+    const id = c.req.param('id')
+    const { returnDate } = c.req.valid('json')
+    try {
+      const lease = await leaseService.returnDeposit(id, returnDate)
+      if (!lease) {
+        return c.json({ ok: false, error: { code: 'NOT_FOUND', message: 'Bail introuvable' } }, 404)
+      }
+      return c.json({ ok: true, data: lease })
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Erreur lors de la restitution'
+      return c.json({ ok: false, error: { code: 'INVALID_STATE', message } }, 400)
+    }
+  },
+)
+
+leaseRoutes.delete('/:id', requireAuth, async (c) => {
+  const id = c.req.param('id')
+  await leaseService.deleteLease(id)
+  return c.json({ ok: true, data: null })
+})
+
+export { leaseRoutes }

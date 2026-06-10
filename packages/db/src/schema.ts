@@ -1,0 +1,660 @@
+import { index, integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+
+// === USERS (auth) ===
+export const users = sqliteTable('users', {
+  id: text('id').primaryKey(),
+  email: text('email').notNull().unique(),
+  passwordHash: text('password_hash').notNull(),
+  name: text('name').notNull(),
+  role: text('role', {
+    enum: ['admin', 'manager', 'viewer'],
+  })
+    .notNull()
+    .default('admin'),
+  createdAt: integer('created_at', { mode: 'timestamp' })
+    .notNull()
+    .$defaultFn(() => new Date()),
+  updatedAt: integer('updated_at', { mode: 'timestamp' })
+    .notNull()
+    .$defaultFn(() => new Date()),
+})
+
+// === SESSIONS ===
+export const sessions = sqliteTable('sessions', {
+  id: text('id').primaryKey(),
+  userId: text('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  expiresAt: integer('expires_at', { mode: 'timestamp' }).notNull(),
+})
+
+// === OWNERS ===
+export const owners = sqliteTable('owners', {
+  id: text('id').primaryKey(),
+  type: text('type', { enum: ['individual', 'sci', 'indivision', 'company'] }).notNull(),
+  name: text('name').notNull(),
+  email: text('email'),
+  phone: text('phone'),
+  address: text('address'),
+  siret: text('siret'),
+  capitalSocial: integer('capital_social'),
+  notes: text('notes'),
+  createdAt: integer('created_at', { mode: 'timestamp' })
+    .notNull()
+    .$defaultFn(() => new Date()),
+  updatedAt: integer('updated_at', { mode: 'timestamp' })
+    .notNull()
+    .$defaultFn(() => new Date()),
+})
+
+// === SCI MEMBERS ===
+export const sciMembers = sqliteTable('sci_members', {
+  id: text('id').primaryKey(),
+  sciId: text('sci_id')
+    .notNull()
+    .references(() => owners.id, { onDelete: 'cascade' }),
+  memberName: text('member_name').notNull(),
+  memberType: text('member_type', { enum: ['associe', 'gerant'] }).notNull(),
+  partsSociales: integer('parts_sociales'),
+  ownershipPct: integer('ownership_pct'),
+})
+
+// === PROPERTIES ===
+export const properties = sqliteTable('properties', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  address: text('address').notNull(),
+  addressComplement: text('address_complement'),
+  city: text('city').notNull(),
+  postalCode: text('postal_code').notNull(),
+  country: text('country').notNull().default('FR'),
+  type: text('type', {
+    enum: ['apartment', 'house', 'garage', 'parking', 'commercial'],
+  })
+    .notNull()
+    .default('apartment'),
+  surfaceM2: real('surface_m2'),
+  rooms: integer('rooms'),
+  bedrooms: integer('bedrooms'),
+  floor: integer('floor'),
+  buildingYear: integer('building_year'),
+  dpeClass: text('dpe_class', { enum: ['A', 'B', 'C', 'D', 'E', 'F', 'G'] }),
+  dpeDate: integer('dpe_date', { mode: 'timestamp' }),
+  gasEmissionClass: text('gas_emission_class', {
+    enum: ['A', 'B', 'C', 'D', 'E', 'F', 'G'],
+  }),
+  cadastralReference: text('cadastral_reference'),
+  lotCopropriete: text('lot_copropriete'),
+  managedByThirdParty: integer('managed_by_third_party', { mode: 'boolean' })
+    .notNull()
+    .default(false),
+  thirdPartyManagerId: text('third_party_manager_id'),
+  notes: text('notes'),
+  createdAt: integer('created_at', { mode: 'timestamp' })
+    .notNull()
+    .$defaultFn(() => new Date()),
+  updatedAt: integer('updated_at', { mode: 'timestamp' })
+    .notNull()
+    .$defaultFn(() => new Date()),
+})
+
+// === PROPERTY OWNERS (junction) ===
+export const propertyOwners = sqliteTable('property_owners', {
+  propertyId: text('property_id')
+    .notNull()
+    .references(() => properties.id, { onDelete: 'cascade' }),
+  ownerId: text('owner_id')
+    .notNull()
+    .references(() => owners.id, { onDelete: 'cascade' }),
+  ownershipPct: integer('ownership_pct').notNull(),
+  acquisitionDate: integer('acquisition_date', { mode: 'timestamp' }),
+  purchasePrice: integer('purchase_price'),
+  isPrimary: integer('is_primary', { mode: 'boolean' }).notNull().default(false),
+})
+
+// === TENANTS ===
+export const tenants = sqliteTable('tenants', {
+  id: text('id').primaryKey(),
+  firstName: text('first_name').notNull(),
+  lastName: text('last_name').notNull(),
+  email: text('email').notNull(),
+  phone: text('phone'),
+  birthDate: integer('birth_date', { mode: 'timestamp' }),
+  nationality: text('nationality'),
+  address: text('address'),
+  employer: text('employer'),
+  annualIncome: integer('annual_income'),
+  guarantorName: text('guarantor_name'),
+  guarantorEmail: text('guarantor_email'),
+  guarantorPhone: text('guarantor_phone'),
+  notes: text('notes'),
+  createdAt: integer('created_at', { mode: 'timestamp' })
+    .notNull()
+    .$defaultFn(() => new Date()),
+  updatedAt: integer('updated_at', { mode: 'timestamp' })
+    .notNull()
+    .$defaultFn(() => new Date()),
+})
+
+// === LEASES ===
+export const leases = sqliteTable(
+  'leases',
+  {
+    id: text('id').primaryKey(),
+    leaseRef: text('lease_ref').unique(),
+    propertyId: text('property_id')
+      .notNull()
+      .references(() => properties.id),
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    type: text('type', {
+      enum: ['residential', 'commercial', 'seasonal', 'mobility'],
+    })
+      .notNull()
+      .default('residential'),
+    status: text('status', {
+      enum: ['draft', 'active', 'terminated', 'renewed'],
+    })
+      .notNull()
+      .default('draft'),
+    startDate: integer('start_date', { mode: 'timestamp' }).notNull(),
+    endDate: integer('end_date', { mode: 'timestamp' }),
+    rentAmount: integer('rent_amount').notNull(),
+    chargesAmount: integer('charges_amount').notNull().default(0),
+    depositAmount: integer('deposit_amount'),
+    depositStatus: text('deposit_status', {
+      enum: ['pending', 'collected', 'returned', 'partially_returned'],
+    })
+      .notNull()
+      .default('pending'),
+    depositReturnDate: integer('deposit_return_date', { mode: 'timestamp' }),
+    paymentDay: integer('payment_day').notNull().default(1),
+    indexationType: text('indexation_type', { enum: ['irl', 'none'] }),
+    lastIndexationDate: integer('last_indexation_date', { mode: 'timestamp' }),
+    lastIndexationRate: real('last_indexation_rate'),
+    terminationDate: integer('termination_date', { mode: 'timestamp' }),
+    terminationReason: text('termination_reason'),
+    managedByThirdParty: integer('managed_by_third_party', { mode: 'boolean' })
+      .notNull()
+      .default(false),
+    thirdPartyManagerName: text('third_party_manager_name'),
+    thirdPartyManagerFeesPct: real('third_party_manager_fees_pct'),
+    notes: text('notes'),
+    createdAt: integer('created_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    updatedAt: integer('updated_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [
+    index('idx_lease_property').on(table.propertyId),
+    index('idx_lease_tenant').on(table.tenantId),
+    index('idx_lease_status').on(table.status),
+  ],
+)
+
+// === LEASE DOCUMENTS ===
+export const leaseDocuments = sqliteTable('lease_documents', {
+  id: text('id').primaryKey(),
+  leaseId: text('lease_id')
+    .notNull()
+    .references(() => leases.id, { onDelete: 'cascade' }),
+  type: text('type', {
+    enum: ['contract', 'annexe', 'addendum', 'notice'],
+  }).notNull(),
+  filePath: text('file_path').notNull(),
+  fileName: text('file_name').notNull(),
+  fileSize: integer('file_size').notNull(),
+  mimeType: text('mime_type').notNull(),
+  uploadedAt: integer('uploaded_at', { mode: 'timestamp' })
+    .notNull()
+    .$defaultFn(() => new Date()),
+})
+
+// === RENT PAYMENTS ===
+export const rentPayments = sqliteTable(
+  'rent_payments',
+  {
+    id: text('id').primaryKey(),
+    leaseId: text('lease_id')
+      .notNull()
+      .references(() => leases.id, { onDelete: 'cascade' }),
+    periodYear: integer('period_year').notNull(),
+    periodMonth: integer('period_month').notNull(),
+    rentAmount: integer('rent_amount').notNull(),
+    chargesAmount: integer('charges_amount').notNull().default(0),
+    totalExpected: integer('total_expected').notNull(),
+    amountPaid: integer('amount_paid').notNull().default(0),
+    paidDate: integer('paid_date', { mode: 'timestamp' }),
+    paymentMethod: text('payment_method', {
+      enum: ['virement', 'cheque', 'cb', 'cash', 'prelevement'],
+    }),
+    status: text('status', {
+      enum: ['pending', 'partial', 'paid', 'late', 'cancelled'],
+    })
+      .notNull()
+      .default('pending'),
+    lateFee: integer('late_fee'),
+    notes: text('notes'),
+    createdAt: integer('created_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    updatedAt: integer('updated_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [
+    index('idx_rent_lease_period').on(table.leaseId, table.periodYear, table.periodMonth),
+  ],
+)
+
+// === CHARGES ===
+export const charges = sqliteTable(
+  'charges',
+  {
+    id: text('id').primaryKey(),
+    propertyId: text('property_id')
+      .notNull()
+      .references(() => properties.id),
+    leaseId: text('lease_id').references(() => leases.id),
+    category: text('category', {
+      enum: [
+        'electricity',
+        'gas',
+        'water',
+        'internet',
+        'insurance',
+        'property_tax',
+        'housing_tax',
+        'copropriety_fees',
+        'maintenance',
+        'repair',
+        'management_fees',
+        'dpe',
+        'other',
+      ],
+    }).notNull(),
+    description: text('description').notNull(),
+    amount: integer('amount').notNull(),
+    date: integer('date', { mode: 'timestamp' }).notNull(),
+    isDeductible: integer('is_deductible', { mode: 'boolean' }).notNull().default(false),
+    isRecurring: integer('is_recurring', { mode: 'boolean' }).notNull().default(false),
+    recurrencePeriod: text('recurrence_period', {
+      enum: ['monthly', 'quarterly', 'annual'],
+    }),
+    documentPath: text('document_path'),
+    paidBy: text('paid_by', { enum: ['owner', 'tenant', 'manager'] }),
+    notes: text('notes'),
+    createdAt: integer('created_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    updatedAt: integer('updated_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [index('idx_charges_property').on(table.propertyId)],
+)
+
+// === DOCUMENTS ===
+export const documents = sqliteTable(
+  'documents',
+  {
+    id: text('id').primaryKey(),
+    entityType: text('entity_type', {
+      enum: ['tenant', 'property', 'lease', 'owner'],
+    }).notNull(),
+    entityId: text('entity_id').notNull(),
+    category: text('category').notNull(),
+    label: text('label').notNull(),
+    filePath: text('file_path').notNull(),
+    fileName: text('file_name').notNull(),
+    fileSize: integer('file_size').notNull(),
+    mimeType: text('mime_type').notNull(),
+    expiryDate: integer('expiry_date', { mode: 'timestamp' }),
+    status: text('status', {
+      enum: ['valid', 'expired', 'pending', 'requested'],
+    })
+      .notNull()
+      .default('valid'),
+    requestedAt: integer('requested_at', { mode: 'timestamp' }),
+    receivedAt: integer('received_at', { mode: 'timestamp' }),
+    notes: text('notes'),
+    createdAt: integer('created_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    updatedAt: integer('updated_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [
+    index('idx_documents_entity').on(table.entityType, table.entityId),
+    index('idx_documents_expiry').on(table.expiryDate),
+    index('idx_documents_status').on(table.status),
+  ],
+)
+
+// === INVENTORIES (État des Lieux) ===
+export const inventories = sqliteTable('inventories', {
+  id: text('id').primaryKey(),
+  leaseId: text('lease_id')
+    .notNull()
+    .references(() => leases.id, { onDelete: 'cascade' }),
+  type: text('type', { enum: ['entry', 'exit', 'intermediate'] }).notNull(),
+  status: text('status', {
+    enum: ['draft', 'in_progress', 'completed', 'signed'],
+  })
+    .notNull()
+    .default('draft'),
+  date: integer('date', { mode: 'timestamp' }),
+  conductedBy: text('conducted_by'),
+  propertyCondition: text('property_condition', {
+    enum: ['good', 'fair', 'poor'],
+  }),
+  generalNotes: text('general_notes'),
+  landlordSignature: text('landlord_signature'),
+  tenantSignature: text('tenant_signature'),
+  signedAt: integer('signed_at', { mode: 'timestamp' }),
+  pdfPath: text('pdf_path'),
+  createdAt: integer('created_at', { mode: 'timestamp' })
+    .notNull()
+    .$defaultFn(() => new Date()),
+  updatedAt: integer('updated_at', { mode: 'timestamp' })
+    .notNull()
+    .$defaultFn(() => new Date()),
+})
+
+// === INVENTORY ROOMS ===
+export const inventoryRooms = sqliteTable('inventory_rooms', {
+  id: text('id').primaryKey(),
+  inventoryId: text('inventory_id')
+    .notNull()
+    .references(() => inventories.id, { onDelete: 'cascade' }),
+  roomName: text('room_name').notNull(),
+  roomType: text('room_type', {
+    enum: [
+      'living_room',
+      'kitchen',
+      'bedroom',
+      'bathroom',
+      'toilet',
+      'entrance',
+      'balcony',
+      'garage',
+      'other',
+    ],
+  }).notNull(),
+  overallCondition: text('overall_condition', {
+    enum: ['good', 'fair', 'poor', 'new'],
+  }),
+  notes: text('notes'),
+  sortOrder: integer('sort_order').notNull().default(0),
+})
+
+// === INVENTORY ITEMS ===
+export const inventoryItems = sqliteTable('inventory_items', {
+  id: text('id').primaryKey(),
+  roomId: text('room_id')
+    .notNull()
+    .references(() => inventoryRooms.id, { onDelete: 'cascade' }),
+  itemName: text('item_name').notNull(),
+  itemType: text('item_type', {
+    enum: [
+      'wall',
+      'floor',
+      'ceiling',
+      'window',
+      'door',
+      'fixture',
+      'appliance',
+      'furniture',
+      'other',
+    ],
+  }).notNull(),
+  condition: text('condition', {
+    enum: ['good', 'fair', 'poor', 'new', 'damaged'],
+  }).notNull(),
+  description: text('description'),
+  photoPaths: text('photo_paths'), // JSON array
+  requiresRepair: integer('requires_repair', { mode: 'boolean' }).notNull().default(false),
+  repairEstimate: integer('repair_estimate'),
+  notes: text('notes'),
+  sortOrder: integer('sort_order').notNull().default(0),
+})
+
+// === INVENTORY ATTACHMENTS ===
+export const inventoryAttachments = sqliteTable('inventory_attachments', {
+  id: text('id').primaryKey(),
+  inventoryId: text('inventory_id')
+    .notNull()
+    .references(() => inventories.id, { onDelete: 'cascade' }),
+  roomId: text('room_id').references(() => inventoryRooms.id, { onDelete: 'cascade' }),
+  filePath: text('file_path').notNull(),
+  fileName: text('file_name').notNull(),
+  fileSize: integer('file_size').notNull(),
+  mimeType: text('mime_type').notNull(),
+  caption: text('caption'),
+  takenAt: integer('taken_at', { mode: 'timestamp' }),
+})
+
+// === TASKS ===
+export const tasks = sqliteTable(
+  'tasks',
+  {
+    id: text('id').primaryKey(),
+    entityType: text('entity_type'),
+    entityId: text('entity_id'),
+    title: text('title').notNull(),
+    description: text('description'),
+    dueDate: integer('due_date', { mode: 'timestamp' }),
+    priority: text('priority', {
+      enum: ['low', 'medium', 'high', 'urgent'],
+    })
+      .notNull()
+      .default('medium'),
+    status: text('status', {
+      enum: ['pending', 'in_progress', 'done', 'cancelled'],
+    })
+      .notNull()
+      .default('pending'),
+    assignedTo: text('assigned_to'),
+    category: text('category', {
+      enum: ['administrative', 'maintenance', 'legal', 'financial', 'document', 'other'],
+    }).notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    updatedAt: integer('updated_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [
+    index('idx_tasks_status').on(table.status),
+    index('idx_tasks_due_date').on(table.dueDate),
+  ],
+)
+
+// === LEGAL UPDATES ===
+export const legalUpdates = sqliteTable(
+  'legal_updates',
+  {
+    id: text('id').primaryKey(),
+    source: text('source', {
+      enum: ['service-public.fr', 'legifrance', 'anil', 'manual'],
+    }).notNull(),
+    sourceUrl: text('source_url'),
+    title: text('title').notNull(),
+    summary: text('summary').notNull(),
+    fullContent: text('full_content'),
+    category: text('category', {
+      enum: [
+        'rent',
+        'deposit',
+        'eviction',
+        'maintenance',
+        'insurance',
+        'tax',
+        'dpe',
+        'lease_type',
+        'other',
+      ],
+    }).notNull(),
+    effectiveDate: integer('effective_date', { mode: 'timestamp' }),
+    impactLevel: text('impact_level', {
+      enum: ['info', 'minor', 'major', 'critical'],
+    }).notNull(),
+    affectedAreas: text('affected_areas'), // JSON array
+    aiAnalysis: text('ai_analysis'),
+    aiRecommendation: text('ai_recommendation'),
+    status: text('status', {
+      enum: ['detected', 'reviewed', 'approved', 'dismissed', 'applied'],
+    })
+      .notNull()
+      .default('detected'),
+    reviewedBy: text('reviewed_by'),
+    reviewedAt: integer('reviewed_at', { mode: 'timestamp' }),
+    appliedChanges: text('applied_changes'), // JSON
+    detectedAt: integer('detected_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    updatedAt: integer('updated_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [index('idx_legal_status').on(table.status)],
+)
+
+// === NOTIFICATION CONFIG ===
+export const notificationConfig = sqliteTable('notification_config', {
+  id: text('id').primaryKey(),
+  channel: text('channel', { enum: ['email', 'ntfy', 'gotify', 'webhook'] }).notNull(),
+  enabled: integer('enabled', { mode: 'boolean' }).notNull().default(false),
+  config: text('config').notNull(), // JSON
+  createdAt: integer('created_at', { mode: 'timestamp' })
+    .notNull()
+    .$defaultFn(() => new Date()),
+  updatedAt: integer('updated_at', { mode: 'timestamp' })
+    .notNull()
+    .$defaultFn(() => new Date()),
+})
+
+// === NOTIFICATIONS LOG ===
+export const notificationsLog = sqliteTable(
+  'notifications_log',
+  {
+    id: text('id').primaryKey(),
+    channel: text('channel').notNull(),
+    type: text('type', {
+      enum: [
+        'reminder',
+        'legal_update',
+        'document_expiry',
+        'rent_late',
+        'rent_revision',
+        'lease_event',
+        'task',
+        'system',
+      ],
+    }).notNull(),
+    title: text('title').notNull(),
+    message: text('message').notNull(),
+    recipient: text('recipient').notNull(),
+    entityType: text('entity_type'),
+    entityId: text('entity_id'),
+    status: text('status', { enum: ['sent', 'failed', 'pending'] })
+      .notNull()
+      .default('pending'),
+    sentAt: integer('sent_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [index('idx_notifications_log_sent').on(table.sentAt)],
+)
+
+// === AI CONVERSATIONS ===
+export const aiConversations = sqliteTable('ai_conversations', {
+  id: text('id').primaryKey(),
+  userId: text('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  title: text('title'),
+  contextType: text('context_type', {
+    enum: ['general', 'lease_analysis', 'legal_question', 'document_review'],
+  }),
+  contextEntityType: text('context_entity_type'),
+  contextEntityId: text('context_entity_id'),
+  createdAt: integer('created_at', { mode: 'timestamp' })
+    .notNull()
+    .$defaultFn(() => new Date()),
+  updatedAt: integer('updated_at', { mode: 'timestamp' })
+    .notNull()
+    .$defaultFn(() => new Date()),
+})
+
+// === AI MESSAGES ===
+export const aiMessages = sqliteTable('ai_messages', {
+  id: text('id').primaryKey(),
+  conversationId: text('conversation_id')
+    .notNull()
+    .references(() => aiConversations.id, { onDelete: 'cascade' }),
+  role: text('role', { enum: ['user', 'assistant', 'system'] }).notNull(),
+  content: text('content').notNull(),
+  model: text('model'),
+  tokensUsed: integer('tokens_used'),
+  createdAt: integer('created_at', { mode: 'timestamp' })
+    .notNull()
+    .$defaultFn(() => new Date()),
+})
+
+// === DOCUMENT IMPORT JOBS ===
+export const documentImportJobs = sqliteTable(
+  'document_import_jobs',
+  {
+    id: text('id').primaryKey(),
+    status: text('status', {
+      enum: ['pending', 'analyzing', 'review', 'confirmed', 'failed'],
+    })
+      .notNull()
+      .default('pending'),
+    filePath: text('file_path').notNull(),
+    fileName: text('file_name').notNull(),
+    fileSize: integer('file_size').notNull(),
+    mimeType: text('mime_type').notNull(),
+    detectedType: text('detected_type'),
+    detectedCategory: text('detected_category'),
+    aiAnalysis: text('ai_analysis'),
+    extractedData: text('extracted_data'), // JSON
+    suggestedEntityType: text('suggested_entity_type', {
+      enum: ['tenant', 'property', 'lease', 'owner'],
+    }),
+    suggestedEntityId: text('suggested_entity_id'),
+    suggestedLabel: text('suggested_label'),
+    suggestedExpiryDate: integer('suggested_expiry_date', { mode: 'timestamp' }),
+    confirmedEntityType: text('confirmed_entity_type', {
+      enum: ['tenant', 'property', 'lease', 'owner'],
+    }),
+    confirmedEntityId: text('confirmed_entity_id'),
+    confirmedCategory: text('confirmed_category'),
+    confirmedLabel: text('confirmed_label'),
+    confirmedExpiryDate: integer('confirmed_expiry_date', { mode: 'timestamp' }),
+    resultingDocumentId: text('resulting_document_id'),
+    errorMessage: text('error_message'),
+    createdAt: integer('created_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    updatedAt: integer('updated_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [index('idx_import_jobs_status').on(table.status)],
+)
+
+// === SETTINGS ===
+export const settings = sqliteTable('settings', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+  updatedAt: integer('updated_at', { mode: 'timestamp' })
+    .notNull()
+    .$defaultFn(() => new Date()),
+})
