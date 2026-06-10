@@ -1,5 +1,6 @@
 import { zValidator } from '@hono/zod-validator'
 import {
+  aiActionConfirmSchema,
   aiChatRequestSchema,
   aiConversationCreateSchema,
   LLM_PROVIDERS,
@@ -64,6 +65,11 @@ aiRoutes.get('/providers', requireAuth, async (c) => {
   return c.json({ ok: true, data: { providers: LLM_PROVIDERS } })
 })
 
+aiRoutes.get('/usage', requireAuth, async (c) => {
+  const stats = await aiService.getUsageStats()
+  return c.json({ ok: true, data: stats })
+})
+
 aiRoutes.post(
   '/conversations',
   requireAuth,
@@ -113,24 +119,30 @@ aiRoutes.delete('/conversations/:id', requireAuth, async (c) => {
   return c.json({ ok: true, data: { deleted: true } })
 })
 
-aiRoutes.post('/chat', requireAuth, zValidator('json', aiChatRequestSchema), async (c) => {
-  const user = c.get('user')
-  if (!user) return c.json({ ok: false, error: { code: 'UNAUTHORIZED' } }, 401)
-  const { conversationId, message } = c.req.valid('json')
-  try {
-    const result = await aiService.runChatTurn(conversationId, user.id, message)
-    return c.json({ ok: true, data: result })
-  } catch (err) {
-    return c.json({ ok: false, error: { code: 'AI_ERROR', message: (err as Error).message } }, 400)
-  }
-})
-
 aiRoutes.post('/chat/stream', requireAuth, zValidator('json', aiChatRequestSchema), async (c) => {
   const user = c.get('user')
   if (!user) return c.json({ ok: false, error: { code: 'UNAUTHORIZED' } }, 401)
   const { conversationId, message } = c.req.valid('json')
   try {
-    return await aiService.runChatTurnStreaming(conversationId, user.id, message)
+    return await aiService.runAgenticChat(conversationId, user.id, message)
+  } catch (err) {
+    return c.json({ ok: false, error: { code: 'AI_ERROR', message: (err as Error).message } }, 400)
+  }
+})
+
+aiRoutes.post('/chat/action', requireAuth, zValidator('json', aiActionConfirmSchema), async (c) => {
+  const user = c.get('user')
+  if (!user) return c.json({ ok: false, error: { code: 'UNAUTHORIZED' } }, 401)
+  const { actionId, approved } = c.req.valid('json')
+  try {
+    const result = await aiService.resolvePendingAction(actionId, approved)
+    if (!result) {
+      return c.json(
+        { ok: false, error: { code: 'NOT_FOUND', message: 'Action introuvable ou déjà résolue' } },
+        404,
+      )
+    }
+    return c.json({ ok: true, data: result })
   } catch (err) {
     return c.json({ ok: false, error: { code: 'AI_ERROR', message: (err as Error).message } }, 400)
   }
