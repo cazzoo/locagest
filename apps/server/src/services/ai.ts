@@ -130,7 +130,8 @@ OUTILS DISPONIBLES :
 - get_irl_info : valeurs IRL et baux à réviser
 - get_financial_summary : résumé financier
 - apply_rent_indexation : appliquer une révision IRL (action)
-- mark_rent_paid : marquer un paiement payé (action)`
+- mark_rent_paid : marquer un paiement payé (action)
+- get_tax_summary : résumé fiscal annuel (régimes, optimisation, déductions, SCI)`
 
 async function buildGlobalContext(): Promise<string> {
   const db = getDb()

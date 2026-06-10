@@ -376,6 +376,63 @@ export const aiTools = {
       }
     },
   }),
+
+  get_tax_summary: tool({
+    description:
+      'Récupère le résumé fiscal pour une année donnée : régime d\'imposition détecté par propriétaire, revenus bruts, charges déductibles, revenu net imposable, optimisation fiscale (micro-foncier vs réel), répartition SCI.',
+    inputSchema: z.object({
+      year: z.number().int().min(2020).max(2099).describe('Année fiscale'),
+    }),
+    execute: async ({ year }) => {
+      const { getTaxOptimization } = await import('./tax-assistant.ts')
+      const result = await getTaxOptimization(year)
+
+      const owners = result.owners.map((o) => ({
+        nom: o.ownerName,
+        type: o.ownerType,
+        regime_actuel: o.regimeLabel,
+        revenus_bruts: fmtCents(o.grossRentalIncome),
+        charges_deductibles: fmtCents(o.deductibleCharges),
+        net_imposable: fmtCents(o.netTaxableIncome),
+        regime_optimal: o.optimalRegimeLabel,
+        net_imposable_optimise: fmtCents(o.optimalNetTaxable),
+        economie_possible: fmtCents(o.savingsVsCurrent),
+        biens: o.properties.map((p) => ({
+          nom: p.propertyName,
+          loyer_brut: fmtCents(p.grossRent),
+          charges: fmtCents(p.deductibleCharges),
+          net_imposable: fmtCents(p.netTaxable),
+        })),
+        membres_sci: o.sciMembers?.map((m) => ({
+          nom: m.memberName,
+          parts: `${m.ownershipPct}%`,
+          revenus: fmtCents(m.shareIncome),
+          net_imposable: fmtCents(m.shareNetTaxable),
+        })),
+      }))
+
+      const suggestions = result.suggestions.map((s) => ({
+        type: s.type,
+        priorite: s.priority,
+        message: s.message,
+        details: s.details,
+        economie_potentielle: fmtCents(s.potentialSaving),
+      }))
+
+      return {
+        annee: year,
+        totaux: {
+          revenus_bruts: fmtCents(result.totals.grossRentalIncome),
+          charges_deductibles: fmtCents(result.totals.totalDeductibleCharges),
+          net_imposable: fmtCents(result.totals.totalNetTaxable),
+          net_optimise: fmtCents(result.totals.totalOptimizedNet),
+          economie_totale: fmtCents(result.totals.totalSavings),
+        },
+        proprietaires: owners,
+        recommandations: suggestions,
+      }
+    },
+  }),
 }
 
 export type ToolName = keyof typeof aiTools
