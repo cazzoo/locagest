@@ -12,6 +12,7 @@ import { DocumentListPage } from './routes/documents/index.tsx'
 import { InventoryDetailPage } from './routes/inventories/$id.tsx'
 import { InventoryComparePage } from './routes/inventories/compare.tsx'
 import { InventoryListPage } from './routes/inventories/index.tsx'
+import { IrlPage } from './routes/irl/index.tsx'
 import { LeaseDetailPage } from './routes/leases/$id.tsx'
 import { LeaseListPage } from './routes/leases/index.tsx'
 import { LegalUpdatesPage } from './routes/legal/index.tsx'
@@ -53,6 +54,7 @@ export function App(): React.ReactElement {
                 <Route path="leases" element={<LeaseListPage />} />
                 <Route path="leases/:id" element={<LeaseDetailPage />} />
                 <Route path="rent" element={<RentDashboardPage />} />
+                <Route path="irl" element={<IrlPage />} />
                 <Route path="charges" element={<ChargeListPage />} />
                 <Route path="documents" element={<DocumentListPage />} />
                 <Route path="inventories" element={<InventoryListPage />} />

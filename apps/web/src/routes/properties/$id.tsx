@@ -170,9 +170,7 @@ function PropertyStats({ property }: { property: PropertyWithOwners }): React.Re
       <div className="stat">
         <div className="stat-title">Propriétaires</div>
         <div className="stat-value text-secondary">{property.owners.length}</div>
-        <div className="stat-desc">
-          {property.owners.map((o) => o.owner.name).join(', ')}
-        </div>
+        <div className="stat-desc">{property.owners.map((o) => o.owner.name).join(', ')}</div>
       </div>
     </div>
   )
@@ -563,10 +561,11 @@ function PropertyOwnersTab({ property }: { property: PropertyWithOwners }): Reac
 
   const segments: BarSegment[] = []
   for (const link of property.owners) {
-    const hasMembers = (link.owner.type === 'sci' || link.owner.type === 'indivision') && link.members.length > 0
+    const hasMembers =
+      (link.owner.type === 'sci' || link.owner.type === 'indivision') && link.members.length > 0
     if (hasMembers) {
       for (const member of link.members) {
-        const memberPct = (member.ownershipPct ?? 0) * link.ownershipPct / 100
+        const memberPct = ((member.ownershipPct ?? 0) * link.ownershipPct) / 100
         segments.push({
           key: `${link.ownerId}-${member.id}`,
           label: member.memberName,
@@ -626,7 +625,9 @@ function PropertyOwnersTab({ property }: { property: PropertyWithOwners }): Reac
             <div className="flex flex-wrap gap-x-4 gap-y-2">
               {segments.map((seg) => (
                 <div key={seg.key} className="flex items-center gap-1.5 text-sm">
-                  <span className={`w-3 h-3 rounded-full shrink-0 ${OWNER_COLORS[seg.colorIdx % OWNER_COLORS.length]}`} />
+                  <span
+                    className={`w-3 h-3 rounded-full shrink-0 ${OWNER_COLORS[seg.colorIdx % OWNER_COLORS.length]}`}
+                  />
                   <span className="font-medium">{seg.label}</span>
                   {seg.isMember && (
                     <span className="text-base-content/40 text-xs">({seg.parentLabel})</span>
@@ -682,7 +683,8 @@ function OwnerRow({
   link: PropertyOwnerLink
   removeMutation: ReturnType<typeof useMutation<unknown, Error, string>>
 }): React.ReactElement {
-  const isGroup = (link.owner.type === 'sci' || link.owner.type === 'indivision') && link.members.length > 0
+  const isGroup =
+    (link.owner.type === 'sci' || link.owner.type === 'indivision') && link.members.length > 0
 
   return (
     <>
@@ -694,9 +696,7 @@ function OwnerRow({
         </td>
         <td>{OWNER_TYPE_LABELS[link.owner.type] ?? link.owner.type}</td>
         <td className="font-mono">{link.ownershipPct} %</td>
-        <td>
-          {link.isPrimary && <Star className="w-4 h-4 fill-warning text-warning" />}
-        </td>
+        <td>{link.isPrimary && <Star className="w-4 h-4 fill-warning text-warning" />}</td>
         <td className="text-right">
           <button
             type="button"
@@ -711,20 +711,21 @@ function OwnerRow({
           </button>
         </td>
       </tr>
-      {isGroup && link.members.map((member) => (
-        <tr key={member.id} className="bg-base-200/40">
-          <td className="pl-8 text-sm text-base-content/70">
-            ↳ {member.memberName}
-            <span className="ml-1 text-xs text-base-content/40">({member.memberType})</span>
-          </td>
-          <td />
-          <td className="font-mono text-sm text-base-content/70">
-            {member.ownershipPct ?? '—'} %
-          </td>
-          <td />
-          <td />
-        </tr>
-      ))}
+      {isGroup &&
+        link.members.map((member) => (
+          <tr key={member.id} className="bg-base-200/40">
+            <td className="pl-8 text-sm text-base-content/70">
+              ↳ {member.memberName}
+              <span className="ml-1 text-xs text-base-content/40">({member.memberType})</span>
+            </td>
+            <td />
+            <td className="font-mono text-sm text-base-content/70">
+              {member.ownershipPct ?? '—'} %
+            </td>
+            <td />
+            <td />
+          </tr>
+        ))}
     </>
   )
 }

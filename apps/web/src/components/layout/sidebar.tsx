@@ -9,6 +9,7 @@ import {
   Receipt,
   Scale,
   Settings,
+  TrendingUp,
   UserCircle,
   Users,
 } from 'lucide-react'
@@ -20,6 +21,7 @@ const NAV_ITEMS = [
   { to: '/tenants', label: 'Locataires', icon: UserCircle },
   { to: '/leases', label: 'Baux', icon: FileText },
   { to: '/rent', label: 'Loyers', icon: Receipt },
+  { to: '/irl', label: 'IRL / Révisions', icon: TrendingUp },
   { to: '/charges', label: 'Charges', icon: FileSpreadsheet },
   { to: '/documents', label: 'Documents', icon: ClipboardList },
   { to: '/inventories', label: 'États des lieux', icon: ClipboardList },
