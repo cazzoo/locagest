@@ -30,6 +30,7 @@ import { reportsRoutes } from './routes/reports.ts'
 import { schedulerRoutes } from './routes/scheduler.ts'
 import { searchRoutes } from './routes/search.ts'
 import { settingsRoutes } from './routes/settings.ts'
+import { taxRoutes } from './routes/tax.ts'
 import { tenantsRoutes } from './routes/tenants.ts'
 
 const PORT = Number(process.env.PORT) || 3001
@@ -71,6 +72,7 @@ app.route('/api/v1/legal', legalRoutes)
 app.route('/api/v1/reports', reportsRoutes)
 app.route('/api/v1/search', searchRoutes)
 app.route('/api/v1/settings', settingsRoutes)
+app.route('/api/v1/tax', taxRoutes)
 app.route('/api/v1/backup', backupRoutes)
 app.route('/api/v1/dashboard', dashboardRoutes)
 app.route('/api/v1/irl', irlRoutes)
