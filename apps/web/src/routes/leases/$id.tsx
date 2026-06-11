@@ -144,7 +144,19 @@ export function LeaseDetailPage(): React.ReactElement {
             </p>
           </div>
         </div>
-        <DeleteLeaseButton leaseId={lease.id} />
+        <div className="flex gap-2">
+          <button
+            type="button"
+            className="btn btn-outline btn-sm gap-2"
+            onClick={() => {
+              window.open(`/api/v1/leases/${lease.id}/contract/pdf`, '_blank')
+            }}
+          >
+            <FileText className="w-4 h-4" />
+            Contrat PDF
+          </button>
+          <DeleteLeaseButton leaseId={lease.id} />
+        </div>
       </div>
 
       <LeaseStats lease={lease} />
