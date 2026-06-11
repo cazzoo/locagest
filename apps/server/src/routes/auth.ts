@@ -1,7 +1,12 @@
 import { zValidator } from '@hono/zod-validator'
 import { getDb } from '@locagest/db'
 import { users } from '@locagest/db/schema'
-import { loginSchema, userCreateSchema } from '@locagest/shared'
+import {
+  loginSchema,
+  userCreateSchema,
+  userOwnerLinksSchema,
+  userProfileUpdateSchema,
+} from '@locagest/shared'
 import { eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { deleteCookie, setCookie } from 'hono/cookie'
@@ -15,6 +20,7 @@ import {
   getSessionDuration,
   hashPassword,
 } from '../services/auth.ts'
+import * as userMgmt from '../services/user-management.ts'
 
 const auth = new Hono()
 
@@ -55,7 +61,15 @@ auth.post('/logout', async (c) => {
 
 auth.get('/session', requireAuth, async (c) => {
   const user = c.get('user')
-  return c.json({ ok: true, data: user })
+  const profile = await userMgmt.getUserWithOwners(user.id)
+  return c.json({ ok: true, data: profile })
+})
+
+auth.put('/profile', requireAuth, zValidator('json', userProfileUpdateSchema), async (c) => {
+  const user = c.get('user')
+  const input = c.req.valid('json')
+  const data = await userMgmt.updateUserProfile(user.id, input)
+  return c.json({ ok: true, data })
 })
 
 auth.post(
@@ -71,18 +85,34 @@ auth.post(
 )
 
 auth.get('/users', requireAuth, requireRole('admin'), async (c) => {
-  const db = getDb()
-  const allUsers = await db
-    .select({
-      id: users.id,
-      email: users.email,
-      name: users.name,
-      role: users.role,
-      createdAt: users.createdAt,
-    })
-    .from(users)
-  return c.json({ ok: true, data: allUsers })
+  const data = await userMgmt.getAllUsersWithOwners()
+  return c.json({ ok: true, data })
 })
+
+auth.get('/users/:id', requireAuth, requireRole('admin'), async (c) => {
+  const id = c.req.param('id')
+  const data = await userMgmt.getUserWithOwners(id)
+  if (!data)
+    return c.json(
+      { ok: false, error: { code: 'NOT_FOUND', message: 'Utilisateur introuvable' } },
+      404,
+    )
+  return c.json({ ok: true, data })
+})
+
+auth.put(
+  '/users/:id/owners',
+  requireAuth,
+  requireRole('admin'),
+  zValidator('json', userOwnerLinksSchema),
+  async (c) => {
+    const id = c.req.param('id')
+    const { ownerIds } = c.req.valid('json')
+    await userMgmt.setUserOwners(id, ownerIds)
+    const data = await userMgmt.getUserWithOwners(id)
+    return c.json({ ok: true, data })
+  },
+)
 
 auth.put(
   '/users/:id',
