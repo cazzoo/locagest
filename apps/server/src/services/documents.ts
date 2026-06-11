@@ -273,7 +273,9 @@ export async function deleteDocument(id: string) {
   const doc = await getDocument(id)
   if (doc?.filePath) {
     const { unlink } = await import('node:fs/promises')
-    await unlink(resolve(UPLOAD_DIR, doc.filePath)).catch(() => {})
+    await unlink(resolve(UPLOAD_DIR, doc.filePath)).catch(() => {
+      // File may already be deleted — acceptable silent catch for cleanup
+    })
   }
   await db.delete(documents).where(eq(documents.id, id))
 }

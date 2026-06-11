@@ -1,4 +1,4 @@
-import { createReadStream } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import { z } from 'zod'
@@ -26,8 +26,8 @@ backupRoutes.get('/download/:filename', requireAuth, requireRole('admin'), async
       404,
     )
   }
-  const stream = createReadStream(path)
-  return c.body(stream as unknown as ReadableStream, 200, {
+  const buffer = readFileSync(path)
+  return c.body(buffer, 200, {
     'Content-Type': 'application/gzip',
     'Content-Disposition': `attachment; filename="${filename}"`,
   })

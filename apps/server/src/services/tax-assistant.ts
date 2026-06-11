@@ -15,7 +15,7 @@ import {
   TAX_REGIME_LABELS,
   type TaxRegime,
 } from '@locagest/shared'
-import { and, eq, gte, lte, sql } from 'drizzle-orm'
+import { and, eq, gte, lte } from 'drizzle-orm'
 
 export interface OwnerTaxSummary {
   ownerId: string
@@ -79,10 +79,7 @@ function yearRange(year: number): { start: Date; end: Date } {
   }
 }
 
-function detectRegime(
-  ownerType: string,
-  totalGrossRent: number,
-): TaxRegime {
+function detectRegime(ownerType: string, totalGrossRent: number): TaxRegime {
   if (ownerType === 'sci') return 'sci_ir'
   if (ownerType === 'company') return 'sci_is'
   if (totalGrossRent < MICRO_FONCIER_THRESHOLD_CENTS) return 'micro_foncier'
@@ -90,7 +87,7 @@ function detectRegime(
 }
 
 function computeMicroFoncierNet(grossRent: number): number {
-  const abattement = Math.round(grossRent * MICRO_FONCIER_ABATTEMENT_PCT / 100)
+  const abattement = Math.round((grossRent * MICRO_FONCIER_ABATTEMENT_PCT) / 100)
   return Math.max(0, grossRent - abattement)
 }
 
@@ -133,10 +130,7 @@ export async function getTaxOptimization(year: number): Promise<TaxOptimization>
   const allPropertyOwners = await db.select().from(propertyOwners)
   const allSciMembers = await db.select().from(sciMembers)
 
-  const yearPayments = await db
-    .select()
-    .from(rentPayments)
-    .where(eq(rentPayments.periodYear, year))
+  const yearPayments = await db.select().from(rentPayments).where(eq(rentPayments.periodYear, year))
 
   const yearCharges = await db
     .select()
@@ -227,17 +221,18 @@ export async function getTaxOptimization(year: number): Promise<TaxOptimization>
     const currentNetTaxable = regime === 'micro_foncier' ? microNet : reelNet
     const optimal = computeOptimalRegime(owner.type, totalGrossRent, totalDeductibleCharges)
 
-    const sciMemberList = owner.type === 'sci'
-      ? allSciMembers
-          .filter((m) => m.sciId === owner.id)
-          .map((m) => ({
-            memberName: m.memberName,
-            ownershipPct: m.ownershipPct ?? 0,
-            shareIncome: Math.round(totalGrossRent * (m.ownershipPct ?? 0) / 100),
-            shareCharges: Math.round(totalDeductibleCharges * (m.ownershipPct ?? 0) / 100),
-            shareNetTaxable: Math.round(currentNetTaxable * (m.ownershipPct ?? 0) / 100),
-          }))
-      : undefined
+    const sciMemberList =
+      owner.type === 'sci'
+        ? allSciMembers
+            .filter((m) => m.sciId === owner.id)
+            .map((m) => ({
+              memberName: m.memberName,
+              ownershipPct: m.ownershipPct ?? 0,
+              shareIncome: Math.round((totalGrossRent * (m.ownershipPct ?? 0)) / 100),
+              shareCharges: Math.round((totalDeductibleCharges * (m.ownershipPct ?? 0)) / 100),
+              shareNetTaxable: Math.round((currentNetTaxable * (m.ownershipPct ?? 0)) / 100),
+            }))
+        : undefined
 
     if (optimal.regime !== regime && owner.type !== 'sci' && owner.type !== 'company') {
       suggestions.push({

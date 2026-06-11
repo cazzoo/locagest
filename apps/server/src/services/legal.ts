@@ -7,6 +7,8 @@ import { generateId } from '../lib/utils.ts'
 import { buildModel, getLlmConfig } from './ai.ts'
 import { getSetting, setSetting } from './settings.ts'
 
+const EXTERNAL_API_TIMEOUT_MS = 15_000
+
 const RSS_FEEDS = [
   {
     source: 'service-public.fr' as const,
@@ -136,7 +138,7 @@ function parseRssItems(xml: string): RssItem[] {
 async function fetchFeed(url: string): Promise<string | null> {
   try {
     const res = await fetch(url, {
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(EXTERNAL_API_TIMEOUT_MS),
       redirect: 'follow',
       headers: {
         'User-Agent': 'LocaGest/1.0 (French Rental Property Management)',
@@ -252,7 +254,7 @@ export async function runLegalMonitoring(): Promise<MonitoringResult> {
       newHashes.set(contentHash, new Date().toISOString())
 
       const analysis = await analyzeWithLlm(item.title, item.description, item.content)
-      if (!analysis || !analysis.isRelevant) continue
+      if (!analysis?.isRelevant) continue
 
       const db = getDb()
       const now = new Date()

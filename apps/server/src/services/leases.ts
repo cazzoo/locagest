@@ -1,9 +1,9 @@
 import { getDb } from '@locagest/db'
 import { leases } from '@locagest/db/schema'
-import { and, desc, eq, sql } from 'drizzle-orm'
+import { and, desc, eq, like, sql } from 'drizzle-orm'
 import { generateId } from '../lib/utils.ts'
 
-async function generateLeaseRef(startDate: Date): Promise<string> {
+async function _generateLeaseRef(startDate: Date): Promise<string> {
   const db = getDb()
   const year = startDate.getFullYear()
   const prefix = `BAIL-${year}`
@@ -11,7 +11,7 @@ async function generateLeaseRef(startDate: Date): Promise<string> {
   const [row] = await db
     .select({ maxRef: sql<string | null>`MAX(lease_ref)` })
     .from(leases)
-    .where(sql`lease_ref LIKE ${prefix}%`)
+    .where(like(leases.leaseRef, `${prefix}%`))
 
   const lastNum = row.maxRef ? Number.parseInt(row.maxRef.split('-').pop() ?? '0', 10) : 0
   const next = (lastNum + 1).toString().padStart(3, '0')

@@ -1,7 +1,7 @@
 import { getDb } from '@locagest/db'
 import { leases, owners, properties, propertyOwners, tenants } from '@locagest/db/schema'
 import type { IrlQuarter } from '@locagest/shared'
-import { and, desc, eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { getIrlValueForQuarter, getLatestIrlValue } from './irl-fetcher.ts'
 import { sendNotification } from './notifications.ts'
 import type { IndexationNoticeData } from './pdf-generator.ts'
@@ -175,7 +175,7 @@ export async function checkAndNotifyRentRevisions(): Promise<number> {
 export async function buildIndexationNotice(leaseId: string): Promise<IndexationNoticeData | null> {
   const db = getDb()
   const [lease] = await db.select().from(leases).where(eq(leases.id, leaseId)).limit(1)
-  if (!lease || lease.status !== 'active' || lease.indexationType !== 'irl') return null
+  if (lease?.status !== 'active' || lease.indexationType !== 'irl') return null
 
   const [property] = await db
     .select()

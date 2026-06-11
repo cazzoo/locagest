@@ -112,7 +112,8 @@ export async function createImportJob(file: {
 
   await db.insert(documentImportJobs).values(row)
 
-  analyzeImportJob(id).catch(() => {
+  analyzeImportJob(id).catch((err: unknown) => {
+    console.error(`Import job ${id} analysis failed:`, err)
     void markJobFailed(id, "Erreur lors de l'analyse IA")
   })
 
@@ -412,7 +413,8 @@ export async function retryImportJob(id: string): Promise<ImportJob> {
     .set({ status: 'pending', errorMessage: null, updatedAt: new Date() })
     .where(eq(documentImportJobs.id, id))
 
-  analyzeImportJob(id).catch(() => {
+  analyzeImportJob(id).catch((err: unknown) => {
+    console.error(`Import job ${id} retry analysis failed:`, err)
     void markJobFailed(id, "Erreur lors de la nouvelle tentative d'analyse")
   })
 
@@ -424,7 +426,9 @@ export async function deleteImportJob(id: string): Promise<void> {
   const job = await getImportJob(id)
   if (job?.filePath) {
     const { unlink } = await import('node:fs/promises')
-    await unlink(resolve(IMPORT_DIR, job.filePath)).catch(() => {})
+    await unlink(resolve(IMPORT_DIR, job.filePath)).catch(() => {
+      // File may already be deleted — acceptable silent catch for cleanup
+    })
   }
   await db.delete(documentImportJobs).where(eq(documentImportJobs.id, id))
 }

@@ -7,6 +7,9 @@ import { getSetting, setSetting } from './settings.ts'
 const SCHEDULER_KEY = 'scheduler_last_run'
 const SCHEDULER_INTERVAL_MS = 24 * 60 * 60 * 1000
 
+// NOTE: This scheduler assumes a single server instance (SQLite).
+// If multi-instance deployment is needed, add distributed advisory locking.
+
 export interface SchedulerResult {
   rentLate: number
   documentExpiry: number

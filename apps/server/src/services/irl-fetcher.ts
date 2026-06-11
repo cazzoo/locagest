@@ -6,6 +6,8 @@ import { desc, eq } from 'drizzle-orm'
 const INSEE_API_URL =
   'https://www.bdm.insee.fr/series/sdmx/data/SERIES_BDM/001515333?startPeriod=2022&detail=dataonly'
 
+const EXTERNAL_API_TIMEOUT_MS = 15_000
+
 export interface IrlEntry {
   quarter: IrlQuarter
   value: number
@@ -14,7 +16,7 @@ export interface IrlEntry {
 export async function fetchIrlFromInsee(): Promise<IrlEntry[]> {
   const response = await fetch(INSEE_API_URL, {
     headers: { Accept: 'application/xml' },
-    signal: AbortSignal.timeout(15_000),
+    signal: AbortSignal.timeout(EXTERNAL_API_TIMEOUT_MS),
   })
 
   if (!response.ok) {

@@ -4,10 +4,7 @@ import { z } from 'zod'
 import { requireAuth, requireRole } from '../middleware/auth.ts'
 import * as fetcher from '../services/irl-fetcher.ts'
 import * as irl from '../services/irl-revision.ts'
-import {
-  generateIndexationNoticePdf,
-  type IndexationNoticeData,
-} from '../services/pdf-generator.ts'
+import { generateIndexationNoticePdf } from '../services/pdf-generator.ts'
 
 const irlRoutes = new Hono()
 
