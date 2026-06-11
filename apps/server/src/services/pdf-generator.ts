@@ -2,6 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import type { Inventory, InventoryItem, InventoryRoom } from '@locagest/shared'
 import PDFDocument from 'pdfkit'
+import type { BilanComptable } from './bilan.ts'
 
 type RoomWithItems = InventoryRoom & { items: InventoryItem[] }
 
@@ -322,6 +323,231 @@ export async function generateIndexationNoticePdf(data: IndexationNoticeData): P
     doc.text(`Fait le ${formatDate(new Date())}`, { align: 'right' })
     doc.moveDown(0.5)
     doc.text(data.landlordName, { align: 'right' })
+
+    doc.end()
+  })
+}
+
+const formatEuros = (cents: number): string =>
+  `${(cents / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2 })} €`
+
+export async function generateBilanPdf(bilan: BilanComptable): Promise<Buffer> {
+  return new Promise((resolvePromise, reject) => {
+    const doc = new PDFDocument({
+      size: 'A4',
+      margins: { top: 50, bottom: 50, left: 50, right: 50 },
+    })
+    const chunks: Buffer[] = []
+
+    doc.on('data', (chunk: Buffer) => chunks.push(chunk))
+    doc.on('end', () => resolvePromise(Buffer.concat(chunks)))
+    doc.on('error', reject)
+
+    const pageWidth = doc.page.width - 100
+
+    // ── Header ──
+    doc.fontSize(18).font('Helvetica-Bold').text('Bilan Comptable', { align: 'center' })
+    doc.moveDown(0.3)
+    doc.fontSize(11).font('Helvetica')
+    doc.text(`${bilan.owner.name} — Exercice ${bilan.year}`, { align: 'center' })
+    doc.moveDown(0.2)
+    const typeLabels: Record<string, string> = {
+      sci: 'SCI',
+      indivision: 'Indivision',
+      company: 'Société',
+      individual: 'Particulier',
+    }
+    doc.text(`Type : ${typeLabels[bilan.owner.type] ?? bilan.owner.type}`, { align: 'center' })
+    if (bilan.owner.capitalSocial) {
+      doc.text(`Capital social : ${formatEuros(bilan.owner.capitalSocial)}`, { align: 'center' })
+    }
+
+    doc.moveDown(0.5)
+    doc
+      .moveTo(50, doc.y)
+      .lineTo(50 + pageWidth, doc.y)
+      .stroke()
+    doc.moveDown(0.5)
+
+    // ── Compte de résultat ──
+    doc.fontSize(14).font('Helvetica-Bold').text('Compte de résultat')
+    doc.moveDown(0.3)
+
+    doc.fontSize(10).font('Helvetica-Bold')
+    doc.text('Produits', 50, doc.y)
+    doc.font('Helvetica').fontSize(9)
+    for (const p of bilan.compteDeResultat.produits) {
+      doc.text(`  ${p.label}`, 60, doc.y, { continued: true, width: pageWidth - 120 })
+      doc.text(formatEuros(p.montant), { align: 'right' })
+    }
+    doc.font('Helvetica-Bold').fontSize(9)
+    doc.text('Total produits', 60, doc.y, { continued: true, width: pageWidth - 120 })
+    doc.text(formatEuros(bilan.compteDeResultat.totalProduits), { align: 'right' })
+    doc.moveDown(0.4)
+
+    doc.font('Helvetica-Bold').fontSize(10).text('Charges déductibles')
+    doc.font('Helvetica').fontSize(9)
+    for (const ch of bilan.compteDeResultat.chargesList) {
+      doc.text(`  ${ch.label}`, 60, doc.y, { continued: true, width: pageWidth - 120 })
+      doc.text(formatEuros(ch.montant), { align: 'right' })
+    }
+    doc.font('Helvetica-Bold').fontSize(9)
+    doc.text('Total charges', 60, doc.y, { continued: true, width: pageWidth - 120 })
+    doc.text(formatEuros(bilan.compteDeResultat.totalCharges), { align: 'right' })
+    doc.moveDown(0.3)
+
+    const isPositive = bilan.compteDeResultat.resultatNet >= 0
+    doc.fontSize(11).font('Helvetica-Bold')
+    doc.text(
+      `Résultat net : ${isPositive ? '+' : ''}${formatEuros(bilan.compteDeResultat.resultatNet)}`,
+      { align: 'center' },
+    )
+    doc.moveDown(0.8)
+
+    // ── Bilan simplifié ──
+    if (doc.y > 600) doc.addPage()
+
+    doc.fontSize(14).font('Helvetica-Bold').text('Bilan simplifié')
+    doc.moveDown(0.3)
+
+    const tableTop = doc.y
+    const colWidth = pageWidth / 2
+
+    doc.fontSize(9).font('Helvetica-Bold')
+    doc.text('Actif', 50, tableTop, { width: colWidth })
+    doc.text('Passif', 50 + colWidth, tableTop, { width: colWidth })
+    doc
+      .moveTo(50, tableTop + 12)
+      .lineTo(50 + pageWidth, tableTop + 12)
+      .stroke()
+
+    let rowY = tableTop + 16
+    const maxRows = Math.max(bilan.bilan.actif.length, bilan.bilan.passif.length)
+    for (let i = 0; i < maxRows; i++) {
+      if (rowY > 720) {
+        doc.addPage()
+        rowY = 50
+      }
+      const actifItem = bilan.bilan.actif[i]
+      const passifItem = bilan.bilan.passif[i]
+      doc.font('Helvetica').fontSize(9)
+      if (actifItem) {
+        doc.text(`${actifItem.label}`, 50, rowY, { width: colWidth - 50, continued: false })
+        doc.text(formatEuros(actifItem.montant), 50, rowY, { width: colWidth - 10, align: 'right' })
+      }
+      if (passifItem) {
+        doc.text(`${passifItem.label}`, 50 + colWidth, rowY, {
+          width: colWidth - 50,
+          continued: false,
+        })
+        doc.text(formatEuros(passifItem.montant), 50 + colWidth, rowY, {
+          width: colWidth - 10,
+          align: 'right',
+        })
+      }
+      rowY += 24
+    }
+
+    rowY += 4
+    doc.font('Helvetica-Bold').fontSize(9)
+    doc.text(`Total : ${formatEuros(bilan.bilan.totalActif)}`, 50, rowY, {
+      width: colWidth,
+      align: 'right',
+    })
+    doc.text(`Total : ${formatEuros(bilan.bilan.totalPassif)}`, 50 + colWidth, rowY, {
+      width: colWidth,
+      align: 'right',
+    })
+    doc.y = rowY + 20
+
+    // ── Répartition SCI ──
+    if (bilan.memberDistribution.length > 0) {
+      if (doc.y > 600) doc.addPage()
+
+      doc.moveDown(0.5)
+      doc.fontSize(14).font('Helvetica-Bold').text('Répartition du résultat')
+      doc.moveDown(0.3)
+
+      const memberTableTop = doc.y
+      doc.fontSize(9).font('Helvetica-Bold')
+      doc.text('Membre', 50, memberTableTop, { width: pageWidth * 0.4 })
+      doc.text('Parts', 50 + pageWidth * 0.4, memberTableTop, {
+        width: pageWidth * 0.2,
+        align: 'center',
+      })
+      doc.text('Quote-part', 50 + pageWidth * 0.6, memberTableTop, {
+        width: pageWidth * 0.4,
+        align: 'right',
+      })
+      doc
+        .moveTo(50, memberTableTop + 12)
+        .lineTo(50 + pageWidth, memberTableTop + 12)
+        .stroke()
+
+      let memberRowY = memberTableTop + 16
+      doc.font('Helvetica')
+      for (const m of bilan.memberDistribution) {
+        doc.text(m.memberName, 50, memberRowY, { width: pageWidth * 0.4 })
+        doc.text(`${m.ownershipPct}%`, 50 + pageWidth * 0.4, memberRowY, {
+          width: pageWidth * 0.2,
+          align: 'center',
+        })
+        doc.text(formatEuros(m.shareResult), 50 + pageWidth * 0.6, memberRowY, {
+          width: pageWidth * 0.4,
+          align: 'right',
+        })
+        memberRowY += 18
+      }
+      doc.y = memberRowY + 10
+    }
+
+    // ── Détail par bien ──
+    if (bilan.propertyDetails.length > 0) {
+      if (doc.y > 550) doc.addPage()
+
+      doc.moveDown(0.5)
+      doc.fontSize(14).font('Helvetica-Bold').text('Détail par bien')
+      doc.moveDown(0.3)
+
+      for (const prop of bilan.propertyDetails) {
+        if (doc.y > 650) doc.addPage()
+
+        doc.fontSize(10).font('Helvetica-Bold').text(prop.propertyName)
+        doc.fontSize(8).font('Helvetica').text(prop.address)
+        doc.moveDown(0.2)
+        doc.fontSize(9)
+        doc.text(`Loyers encaissés : ${formatEuros(prop.grossRent)}`)
+        doc.text(`Charges déductibles : ${formatEuros(prop.totalCharges)}`)
+        const propNetPositive = prop.netResult >= 0
+        doc.text(`Résultat net : ${propNetPositive ? '+' : ''}${formatEuros(prop.netResult)}`)
+
+        if (prop.chargeBreakdown.length > 0) {
+          doc.moveDown(0.1)
+          for (const cb of prop.chargeBreakdown) {
+            doc.fontSize(8).text(`  • ${cb.category} : ${formatEuros(cb.amount)}`)
+          }
+        }
+
+        doc.moveDown(0.4)
+      }
+    }
+
+    // ── Footer ──
+    if (doc.y > 700) doc.addPage()
+    doc.moveDown(1)
+    doc
+      .moveTo(50, doc.y)
+      .lineTo(50 + pageWidth, doc.y)
+      .stroke()
+    doc.moveDown(0.3)
+    doc.fontSize(8).font('Helvetica-Oblique')
+    doc.text(`Document généré par LocaGest le ${new Date().toLocaleDateString('fr-FR')}`, {
+      align: 'center',
+    })
+    doc.text(
+      "Ce document est fourni à titre informatif et ne remplace pas l'avis d'un expert-comptable.",
+      { align: 'center' },
+    )
 
     doc.end()
   })
