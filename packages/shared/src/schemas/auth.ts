@@ -20,3 +20,17 @@ export const userCreateSchema = z.object({
   password: z.string().min(8, 'Le mot de passe doit contenir au moins 8 caractères'),
   role: z.enum(['admin', 'manager', 'viewer']).default('admin'),
 })
+
+export const userProfileUpdateSchema = z.object({
+  name: z.string().min(1, 'Le nom est requis').optional(),
+  email: z.string().email('Email invalide').optional(),
+})
+
+export const userPasswordUpdateSchema = z.object({
+  currentPassword: z.string().min(8, 'Le mot de passe doit contenir au moins 8 caractères'),
+  newPassword: z.string().min(8, 'Le mot de passe doit contenir au moins 8 caractères'),
+})
+
+export const userOwnerLinksSchema = z.object({
+  ownerIds: z.array(z.string().min(1)).min(0),
+})

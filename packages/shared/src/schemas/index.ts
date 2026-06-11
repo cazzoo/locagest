@@ -1,15 +1,16 @@
 export {
   AI_ACTION_TOOLS,
-  type AiActionTool,
-  aiActionConfirmSchema,
-  type AiActionConfirm,
   AI_CONTEXT_TYPE_LABELS,
   AI_CONTEXT_TYPES,
+  type AiActionConfirm,
+  type AiActionTool,
   type AiContextType,
   type AiConversation,
   type AiConversationCreate,
   type AiMessage,
   type AiMessageRole,
+  type AiPendingAction,
+  aiActionConfirmSchema,
   aiChatRequestSchema,
   aiContextTypeSchema,
   aiConversationCreateSchema,
@@ -17,7 +18,7 @@ export {
   aiMessageRoleSchema,
   aiMessageSchema,
   aiPendingActionSchema,
-  type AiPendingAction,
+  estimateCost,
   LETTER_TYPE_LABELS,
   LETTER_TYPES,
   type LetterType,
@@ -32,9 +33,15 @@ export {
   MODEL_PRICING,
   PROVIDER_DEFAULT_MODELS,
   PROVIDER_LABELS,
-  estimateCost,
 } from './ai.ts'
-export { loginSchema, userCreateSchema, userSchema } from './auth.ts'
+export {
+  loginSchema,
+  userCreateSchema,
+  userOwnerLinksSchema,
+  userPasswordUpdateSchema,
+  userProfileUpdateSchema,
+  userSchema,
+} from './auth.ts'
 export { chargeCreateSchema, chargeSchema, chargeUpdateSchema } from './charge.ts'
 export { documentCreateSchema, documentSchema } from './document.ts'
 export {
