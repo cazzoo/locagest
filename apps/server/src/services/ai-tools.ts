@@ -379,7 +379,7 @@ export const aiTools = {
 
   get_tax_summary: tool({
     description:
-      'Récupère le résumé fiscal pour une année donnée : régime d\'imposition détecté par propriétaire, revenus bruts, charges déductibles, revenu net imposable, optimisation fiscale (micro-foncier vs réel), répartition SCI.',
+      "Récupère le résumé fiscal pour une année donnée : régime d'imposition détecté par propriétaire, revenus bruts, charges déductibles, revenu net imposable, optimisation fiscale (micro-foncier vs réel), répartition SCI.",
     inputSchema: z.object({
       year: z.number().int().min(2020).max(2099).describe('Année fiscale'),
     }),
@@ -430,6 +430,55 @@ export const aiTools = {
         },
         proprietaires: owners,
         recommandations: suggestions,
+      }
+    },
+  }),
+
+  get_bilan_comptable: tool({
+    description:
+      'Génère le bilan comptable pour un propriétaire et une année donnée : compte de résultat (produits/charges), bilan simplifié (actif/passif), répartition SCI, détail par bien. Retourne les montants en euros.',
+    inputSchema: z.object({
+      year: z.number().int().min(2020).max(2099).describe("Année de l'exercice"),
+      ownerId: z.string().describe('ID du propriétaire'),
+    }),
+    execute: async ({ year, ownerId }) => {
+      const { getBilanComptable } = await import('./bilan.ts')
+      const bilan = await getBilanComptable(year, ownerId)
+
+      return {
+        proprietaire: {
+          nom: bilan.owner.name,
+          type: bilan.owner.type,
+          capital_social: bilan.owner.capitalSocial ? fmtCents(bilan.owner.capitalSocial) : 'N/A',
+        },
+        compte_de_resultat: {
+          produits: bilan.compteDeResultat.produits.map((p) => ({
+            label: p.label,
+            montant: fmtCents(p.montant),
+          })),
+          charges: bilan.compteDeResultat.chargesList.map((c) => ({
+            label: c.label,
+            montant: fmtCents(c.montant),
+          })),
+          total_produits: fmtCents(bilan.compteDeResultat.totalProduits),
+          total_charges: fmtCents(bilan.compteDeResultat.totalCharges),
+          resultat_net: fmtCents(bilan.compteDeResultat.resultatNet),
+        },
+        bilan_simplifie: {
+          actif: bilan.bilan.actif.map((a) => ({ label: a.label, montant: fmtCents(a.montant) })),
+          passif: bilan.bilan.passif.map((p) => ({ label: p.label, montant: fmtCents(p.montant) })),
+        },
+        repartition_sci: bilan.memberDistribution.map((m) => ({
+          membre: m.memberName,
+          parts: `${m.ownershipPct}%`,
+          quote_part: fmtCents(m.shareResult),
+        })),
+        detail_par_bien: bilan.propertyDetails.map((p) => ({
+          bien: p.propertyName,
+          loyers_encaisses: fmtCents(p.grossRent),
+          charges_deductibles: fmtCents(p.totalCharges),
+          resultat_net: fmtCents(p.netResult),
+        })),
       }
     },
   }),

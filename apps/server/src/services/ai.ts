@@ -12,12 +12,12 @@ import {
   tenants,
 } from '@locagest/db/schema'
 import {
+  estimateCost,
   LETTER_TYPE_LABELS,
   type LetterType,
   LLM_SETTINGS_KEYS,
   type LlmProvider,
   PROVIDER_DEFAULT_MODELS,
-  estimateCost,
 } from '@locagest/shared'
 import { generateText, type LanguageModel, stepCountIs, streamText } from 'ai'
 import { and, asc, desc, eq, sql } from 'drizzle-orm'
@@ -131,7 +131,8 @@ OUTILS DISPONIBLES :
 - get_financial_summary : résumé financier
 - apply_rent_indexation : appliquer une révision IRL (action)
 - mark_rent_paid : marquer un paiement payé (action)
-- get_tax_summary : résumé fiscal annuel (régimes, optimisation, déductions, SCI)`
+- get_tax_summary : résumé fiscal annuel (régimes, optimisation, déductions, SCI)
+- get_bilan_comptable : bilan comptable annuel (compte de résultat, bilan simplifié, répartition SCI)`
 
 async function buildGlobalContext(): Promise<string> {
   const db = getDb()
