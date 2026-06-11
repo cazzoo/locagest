@@ -190,7 +190,7 @@ export async function getOwnerReports(year: number): Promise<OwnerReport[]> {
 
       return {
         ownerId: owner.id,
-        ownerName: `${owner.firstName} ${owner.lastName}`,
+        ownerName: owner.name,
         ownershipPct: ownerProps.reduce((s, p) => s + p.pct, 0),
         propertiesCount: ownerProps.length,
         shareIncome: Math.round(shareIncome),
