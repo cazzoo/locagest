@@ -10,9 +10,7 @@ _(none remaining)_
 
 ### Medium Priority
 - **Lease Document Generation** — Auto-generate lease contracts from property + tenant data, clause library, PDF output with signatures
-- **Charge Régularisation** — Annual charge regularization calculation per lease, compare provision vs actual, generate regularisation letter
 - **E2E Test Suite** — Cypress/Playwright tests covering critical user flows: auth, CRUD for all entities, document upload, inventory wizard, report generation
-- **Dashboard Calendar View** — Calendar showing lease events (start, end, renewal dates), rent due dates, document expiries, task deadlines
 - **Multi-tenant Email** — Send emails directly to tenants (rent reminders, document requests, lease notices) with templates
 
 ### Low Priority / Nice-to-have
@@ -32,6 +30,8 @@ _(none remaining)_
 - **Authentication & User Management** — Session-based auth, role-based access (admin/manager/viewer), dev quick-login, initial setup wizard
 - **User Management with Owner Linking** — CRUD for app users, user-owner junction table linking users to owners (individual, SCI, indivision, company), admin user list page with owner linking, profile endpoint, seed data with realistic user-owner associations
 - **Quittance de Loyer** — One-click rent receipt PDF generation per paid payment, legal format with landlord/tenant/property/payment details, download from rent page, monthly listing API
+- **Charge Régularisation** — Annual charge settlement per lease, compare monthly provisions vs actual charges, detail table with category labels, PDF generation with legal wording, regularisable lease listing, `/regularisation` page
+- **Dashboard Calendar View** — Monthly calendar on home page showing lease starts/ends, rent due dates, document expiries. Color-coded event types, month navigation, today highlight
 - **Owner Management** — Full CRUD for individuals, SCI, companies, indivision with nested SCI member management
 - **Property Management** — Full CRUD with detailed fields, DPE diagnostics, multi-owner support with ownership repartition visualization, third-party manager tracking
 - **Tenant Management** — Full CRUD with financial info, guarantor tracking, document linking

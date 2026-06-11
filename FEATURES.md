@@ -486,10 +486,43 @@ Info, Minor, Major, Critical
 - DaisyUI form components (input, select, textarea, file-input, toggle)
 - Inline validation with French error messages
 - Modal-based create/edit forms
+- All money inputs in euros with automatic cents conversion (no centimes input)
 
 ### Loading States
 - TanStack Query loading/error/empty state handling on all data pages
 - DaisyUI skeleton and loading components
+
+---
+
+## Charge Régularisation
+
+### Annual Charge Settlement
+- Page: `/regularisation` — compares monthly provisions vs actual charges per lease
+- Lists all active leases with `chargesAmount > 0` (regularisable)
+- Computes per-year comparison:
+  - **Provisions**: sum of `chargesAmount` from rent payments for the year
+  - **Actual charges**: sum of charges for the property in the year
+  - **Difference**: tenant owes (positive) or landlord owes (negative)
+- Detail view with charge breakdown table, category labels, amounts
+- PDF generation: legal letter with summary + line-by-line charge detail
+- API: `GET /regularisation/leases?year=`, `GET /regularisation/:leaseId?year=`, `GET /regularisation/:leaseId/pdf?year=`
+
+---
+
+## Dashboard Calendar View
+
+### Monthly Calendar
+- Integrated into the dashboard home page below stats cards
+- Monthly grid view with day cells showing events
+- Event types (color-coded):
+  - **Début bail** (blue): lease start dates
+  - **Fin bail** (orange): lease end dates
+  - **Loyer** (green): rent due dates (5th of each month)
+  - **Expiration** (red): document expiry dates
+- Month navigation (previous/next arrows)
+- Today highlighted with primary color circle
+- Events truncated with "+N autres" overflow indicator
+- API: `GET /dashboard/calendar?start=&end=`
 
 ---
 
