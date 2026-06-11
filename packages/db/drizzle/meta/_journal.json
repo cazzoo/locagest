@@ -29,6 +29,13 @@
       "when": 1781078448000,
       "tag": "0003_ai_pending_actions",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1781121017345,
+      "tag": "0004_lucky_beyonder",
+      "breakpoints": true
     }
   ]
 }

@@ -28,6 +28,16 @@ export const sessions = sqliteTable('sessions', {
   expiresAt: integer('expires_at', { mode: 'timestamp' }).notNull(),
 })
 
+// === USER-OWNER LINK ===
+export const userOwners = sqliteTable('user_owners', {
+  userId: text('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  ownerId: text('owner_id')
+    .notNull()
+    .references(() => owners.id, { onDelete: 'cascade' }),
+})
+
 // === OWNERS ===
 export const owners = sqliteTable('owners', {
   id: text('id').primaryKey(),
