@@ -243,7 +243,7 @@ export function IrlPage(): React.ReactElement {
           {revisions.map((rev) => (
             <div key={rev.leaseId} className="card bg-base-100 border border-base-300">
               <div className="card-body">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
                   <div>
                     <h3 className="font-bold text-lg">{rev.propertyName}</h3>
                     <p className="text-sm text-base-content/60">Locataire : {rev.tenantName}</p>
@@ -251,11 +251,25 @@ export function IrlPage(): React.ReactElement {
                       Date de révision : {fmtDate(rev.revisionDate)}
                     </p>
                   </div>
-                  <div className="text-right">
-                    <p className="text-sm text-base-content/60">Loyer actuel</p>
-                    <p className="text-lg font-bold">{fmtEuros(rev.currentRent)}</p>
-                    <p className="text-sm text-base-content/60 mt-1">Nouveau loyer</p>
-                    <p className="text-lg font-bold text-primary">{fmtEuros(rev.newRent)}</p>
+                  <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-right">
+                    <div>
+                      <p className="text-xs text-base-content/50">Loyer actuel</p>
+                      <p className="text-lg font-bold">{fmtEuros(rev.currentRent)}/mois</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-base-content/50">Nouveau loyer</p>
+                      <p className="text-lg font-bold text-primary">{fmtEuros(rev.newRent)}/mois</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-base-content/50">Revenu annuel actuel</p>
+                      <p className="text-sm font-semibold">{fmtEuros(rev.currentRent * 12)}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-base-content/50">Revenu annuel après</p>
+                      <p className="text-sm font-semibold text-primary">
+                        {fmtEuros(rev.newRent * 12)}
+                      </p>
+                    </div>
                   </div>
                 </div>
 
