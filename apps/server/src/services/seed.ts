@@ -551,7 +551,7 @@ async function seedLeases(
       paymentDay: 1,
       indexationType: 'irl' as const,
       lastIndexationDate: ts(40),
-      lastIndexationRate: 2.99,
+      lastIndexationRate: 138.61,
     },
     {
       key: 'lease_t3_lyon',
@@ -568,7 +568,7 @@ async function seedLeases(
       paymentDay: 5,
       indexationType: 'irl' as const,
       lastIndexationDate: ts(30),
-      lastIndexationRate: 3.21,
+      lastIndexationRate: 140.59,
     },
     {
       key: 'lease_studio_marseille',
@@ -601,7 +601,7 @@ async function seedLeases(
       paymentDay: 1,
       indexationType: 'irl' as const,
       lastIndexationDate: ts(60),
-      lastIndexationRate: 2.5,
+      lastIndexationRate: 143.46,
     },
     {
       key: 'lease_parking',
@@ -633,7 +633,7 @@ async function seedLeases(
       paymentDay: 15,
       indexationType: 'irl' as const,
       lastIndexationDate: ts(20),
-      lastIndexationRate: 3.5,
+      lastIndexationRate: 144.64,
     },
     {
       key: 'lease_terminated',

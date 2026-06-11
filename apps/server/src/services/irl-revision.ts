@@ -26,6 +26,9 @@ export function computeRevision(
   oldIrl: number,
   newIrl: number,
 ): { newRent: number; increaseAmount: number; increasePercent: number } {
+  if (oldIrl <= 0 || newIrl <= 0) {
+    return { newRent: currentRent, increaseAmount: 0, increasePercent: 0 }
+  }
   const newRent = Math.round((currentRent * newIrl) / oldIrl)
   const increaseAmount = newRent - currentRent
   const increasePercent = Math.round(((newIrl - oldIrl) / oldIrl) * 10000) / 100
