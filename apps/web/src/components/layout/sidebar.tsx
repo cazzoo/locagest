@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  BookOpen,
   Brain,
   Building2,
   ClipboardList,
@@ -9,6 +10,7 @@ import {
   Receipt,
   Scale,
   Settings,
+  Shield,
   TrendingUp,
   UserCircle,
   Users,
@@ -29,6 +31,8 @@ const NAV_ITEMS = [
   { to: '/ai', label: 'Assistant IA', icon: Brain },
   { to: '/reports', label: 'Rapports', icon: BarChart3 },
   { to: '/tax', label: 'Assistant fiscal', icon: TrendingUp },
+  { to: '/bilan', label: 'Bilan comptable', icon: BookOpen },
+  { to: '/users', label: 'Utilisateurs', icon: Shield },
   { to: '/owners', label: 'Propriétaires', icon: Users },
   { to: '/settings', label: 'Paramètres', icon: Settings },
 ] as const

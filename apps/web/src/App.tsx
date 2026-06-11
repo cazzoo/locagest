@@ -7,6 +7,7 @@ import { AuthProvider } from './hooks/use-auth.tsx'
 import { api } from './lib/api-client.ts'
 import { unwrap } from './lib/unwrap.ts'
 import { AiAssistantPage } from './routes/ai/index.tsx'
+import { BilanPage } from './routes/bilan/index.tsx'
 import { ChargeListPage } from './routes/charges/index.tsx'
 import { DocumentListPage } from './routes/documents/index.tsx'
 import { InventoryDetailPage } from './routes/inventories/$id.tsx'
@@ -27,6 +28,7 @@ import { SettingsPage } from './routes/settings/index.tsx'
 import { TaxAssistantPage } from './routes/tax/index.tsx'
 import { TenantDetailPage } from './routes/tenants/$id.tsx'
 import { TenantListPage } from './routes/tenants/index.tsx'
+import { UsersPage } from './routes/users/index.tsx'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -67,6 +69,8 @@ export function App(): React.ReactElement {
                 <Route path="ai" element={<AiAssistantPage />} />
                 <Route path="settings" element={<SettingsPage />} />
                 <Route path="tax" element={<TaxAssistantPage />} />
+                <Route path="bilan" element={<BilanPage />} />
+                <Route path="users" element={<UsersPage />} />
               </Route>
             </Route>
           </Routes>

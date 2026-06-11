@@ -13,6 +13,7 @@ import { errorHandler } from './middleware/error-handler.ts'
 import { aiRoutes } from './routes/ai.ts'
 import { authRoutes } from './routes/auth.ts'
 import { backupRoutes } from './routes/backup.ts'
+import { bilanRoutes } from './routes/bilan.ts'
 import { chargesRoutes } from './routes/charges.ts'
 import { dashboardRoutes } from './routes/dashboard.ts'
 import { documentImportRoutes } from './routes/document-import.ts'
@@ -57,6 +58,7 @@ app.use('/api/v1/*', authMiddleware)
 
 app.route('/api/v1', apiRoutes)
 app.route('/api/v1/auth', authRoutes)
+app.route('/api/v1/bilan', bilanRoutes)
 app.route('/api/v1/owners', ownersRoutes)
 app.route('/api/v1/properties', propertiesRoutes)
 app.route('/api/v1/tenants', tenantsRoutes)
