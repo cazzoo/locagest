@@ -2,7 +2,7 @@ import { zValidator } from '@hono/zod-validator'
 import { leaseCreateSchema, leaseUpdateSchema } from '@locagest/shared'
 import { Hono } from 'hono'
 import { z } from 'zod'
-import { requireAuth } from '../middleware/auth.ts'
+import { requireAuth, requireRole } from '../middleware/auth.ts'
 import * as leaseContractService from '../services/lease-contract.ts'
 import * as leaseService from '../services/leases.ts'
 import { generateLeaseContractPdf } from '../services/pdf-generator.ts'
@@ -37,23 +37,35 @@ leaseRoutes.get('/:id', requireAuth, async (c) => {
   return c.json({ ok: true, data: lease })
 })
 
-leaseRoutes.post('/', requireAuth, zValidator('json', leaseCreateSchema), async (c) => {
-  const input = c.req.valid('json')
-  const lease = await leaseService.createLease(input)
-  return c.json({ ok: true, data: lease }, 201)
-})
+leaseRoutes.post(
+  '/',
+  requireAuth,
+  requireRole('admin', 'manager'),
+  zValidator('json', leaseCreateSchema),
+  async (c) => {
+    const input = c.req.valid('json')
+    const lease = await leaseService.createLease(input)
+    return c.json({ ok: true, data: lease }, 201)
+  },
+)
 
-leaseRoutes.put('/:id', requireAuth, zValidator('json', leaseUpdateSchema), async (c) => {
-  const id = c.req.param('id')
-  const input = c.req.valid('json')
-  const lease = await leaseService.updateLease(id, input)
-  if (!lease) {
-    return c.json({ ok: false, error: { code: 'NOT_FOUND', message: 'Bail introuvable' } }, 404)
-  }
-  return c.json({ ok: true, data: lease })
-})
+leaseRoutes.put(
+  '/:id',
+  requireAuth,
+  requireRole('admin', 'manager'),
+  zValidator('json', leaseUpdateSchema),
+  async (c) => {
+    const id = c.req.param('id')
+    const input = c.req.valid('json')
+    const lease = await leaseService.updateLease(id, input)
+    if (!lease) {
+      return c.json({ ok: false, error: { code: 'NOT_FOUND', message: 'Bail introuvable' } }, 404)
+    }
+    return c.json({ ok: true, data: lease })
+  },
+)
 
-leaseRoutes.post('/:id/activate', requireAuth, async (c) => {
+leaseRoutes.post('/:id/activate', requireAuth, requireRole('admin', 'manager'), async (c) => {
   const id = c.req.param('id')
   try {
     const lease = await leaseService.activateLease(id)
@@ -70,6 +82,7 @@ leaseRoutes.post('/:id/activate', requireAuth, async (c) => {
 leaseRoutes.post(
   '/:id/terminate',
   requireAuth,
+  requireRole('admin', 'manager'),
   zValidator('json', leaseActionSchema),
   async (c) => {
     const id = c.req.param('id')
@@ -87,43 +100,55 @@ leaseRoutes.post(
   },
 )
 
-leaseRoutes.post('/:id/renew', requireAuth, zValidator('json', leaseRenewSchema), async (c) => {
-  const id = c.req.param('id')
-  const { newStartDate, newEndDate, newRentAmount } = c.req.valid('json')
-  try {
-    const lease = await leaseService.renewLease(
-      id,
-      newStartDate,
-      newEndDate ?? undefined,
-      newRentAmount,
-    )
-    if (!lease) {
-      return c.json({ ok: false, error: { code: 'NOT_FOUND', message: 'Bail introuvable' } }, 404)
+leaseRoutes.post(
+  '/:id/renew',
+  requireAuth,
+  requireRole('admin', 'manager'),
+  zValidator('json', leaseRenewSchema),
+  async (c) => {
+    const id = c.req.param('id')
+    const { newStartDate, newEndDate, newRentAmount } = c.req.valid('json')
+    try {
+      const lease = await leaseService.renewLease(
+        id,
+        newStartDate,
+        newEndDate ?? undefined,
+        newRentAmount,
+      )
+      if (!lease) {
+        return c.json({ ok: false, error: { code: 'NOT_FOUND', message: 'Bail introuvable' } }, 404)
+      }
+      return c.json({ ok: true, data: lease }, 201)
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Erreur lors du renouvellement'
+      return c.json({ ok: false, error: { code: 'INVALID_TRANSITION', message } }, 400)
     }
-    return c.json({ ok: true, data: lease }, 201)
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Erreur lors du renouvellement'
-    return c.json({ ok: false, error: { code: 'INVALID_TRANSITION', message } }, 400)
-  }
-})
+  },
+)
 
-leaseRoutes.post('/:id/collect-deposit', requireAuth, async (c) => {
-  const id = c.req.param('id')
-  try {
-    const lease = await leaseService.collectDeposit(id)
-    if (!lease) {
-      return c.json({ ok: false, error: { code: 'NOT_FOUND', message: 'Bail introuvable' } }, 404)
+leaseRoutes.post(
+  '/:id/collect-deposit',
+  requireAuth,
+  requireRole('admin', 'manager'),
+  async (c) => {
+    const id = c.req.param('id')
+    try {
+      const lease = await leaseService.collectDeposit(id)
+      if (!lease) {
+        return c.json({ ok: false, error: { code: 'NOT_FOUND', message: 'Bail introuvable' } }, 404)
+      }
+      return c.json({ ok: true, data: lease })
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Erreur lors de l'encaissement"
+      return c.json({ ok: false, error: { code: 'INVALID_STATE', message } }, 400)
     }
-    return c.json({ ok: true, data: lease })
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "Erreur lors de l'encaissement"
-    return c.json({ ok: false, error: { code: 'INVALID_STATE', message } }, 400)
-  }
-})
+  },
+)
 
 leaseRoutes.post(
   '/:id/return-deposit',
   requireAuth,
+  requireRole('admin', 'manager'),
   zValidator(
     'json',
     z.object({
@@ -163,20 +188,25 @@ leaseRoutes.get('/:id/contract/pdf', requireAuth, async (c) => {
   return c.body(pdfBuffer)
 })
 
-leaseRoutes.post('/:id/generate-contract', requireAuth, async (c) => {
-  const id = c.req.param('id')
-  const data = await leaseContractService.getLeaseContractData(id)
-  if (!data) {
-    return c.json({ ok: false, error: { code: 'NOT_FOUND', message: 'Bail introuvable' } }, 404)
-  }
-  const fileName = await generateLeaseContractPdf(data)
-  return c.json({
-    ok: true,
-    data: { fileName, leaseRef: data.leaseRef, leaseId: id },
-  })
-})
+leaseRoutes.post(
+  '/:id/generate-contract',
+  requireAuth,
+  requireRole('admin', 'manager'),
+  async (c) => {
+    const id = c.req.param('id')
+    const data = await leaseContractService.getLeaseContractData(id)
+    if (!data) {
+      return c.json({ ok: false, error: { code: 'NOT_FOUND', message: 'Bail introuvable' } }, 404)
+    }
+    const fileName = await generateLeaseContractPdf(data)
+    return c.json({
+      ok: true,
+      data: { fileName, leaseRef: data.leaseRef, leaseId: id },
+    })
+  },
+)
 
-leaseRoutes.delete('/:id', requireAuth, async (c) => {
+leaseRoutes.delete('/:id', requireAuth, requireRole('admin', 'manager'), async (c) => {
   const id = c.req.param('id')
   await leaseService.deleteLease(id)
   return c.json({ ok: true, data: null })

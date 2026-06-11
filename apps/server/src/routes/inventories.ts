@@ -7,7 +7,7 @@ import { inventoryCreateSchema } from '@locagest/shared'
 import { eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { z } from 'zod'
-import { requireAuth } from '../middleware/auth.ts'
+import { requireAuth, requireRole } from '../middleware/auth.ts'
 import * as invService from '../services/inventories.ts'
 import { generateInventoryPdf } from '../services/pdf-generator.ts'
 
@@ -63,17 +63,24 @@ inventoryRoutes.get('/:id', requireAuth, async (c) => {
 
 // ─── CREATE INVENTORY ──────────────────────────────────────────
 
-inventoryRoutes.post('/', requireAuth, zValidator('json', inventoryCreateSchema), async (c) => {
-  const input = c.req.valid('json')
-  const inventory = await invService.createInventory(input)
-  return c.json({ ok: true, data: inventory }, 201)
-})
+inventoryRoutes.post(
+  '/',
+  requireAuth,
+  requireRole('admin', 'manager'),
+  zValidator('json', inventoryCreateSchema),
+  async (c) => {
+    const input = c.req.valid('json')
+    const inventory = await invService.createInventory(input)
+    return c.json({ ok: true, data: inventory }, 201)
+  },
+)
 
 // ─── UPDATE INVENTORY ──────────────────────────────────────────
 
 inventoryRoutes.patch(
   '/:id',
   requireAuth,
+  requireRole('admin', 'manager'),
   zValidator(
     'json',
     z.object({
@@ -101,7 +108,7 @@ inventoryRoutes.patch(
 
 // ─── DELETE INVENTORY ──────────────────────────────────────────
 
-inventoryRoutes.delete('/:id', requireAuth, async (c) => {
+inventoryRoutes.delete('/:id', requireAuth, requireRole('admin', 'manager'), async (c) => {
   const id = c.req.param('id')
   await invService.deleteInventory(id)
   return c.json({ ok: true, data: null })
@@ -112,6 +119,7 @@ inventoryRoutes.delete('/:id', requireAuth, async (c) => {
 inventoryRoutes.post(
   '/:id/rooms',
   requireAuth,
+  requireRole('admin', 'manager'),
   zValidator(
     'json',
     z.object({
@@ -142,6 +150,7 @@ inventoryRoutes.post(
 inventoryRoutes.patch(
   '/rooms/:roomId',
   requireAuth,
+  requireRole('admin', 'manager'),
   zValidator(
     'json',
     z.object({
@@ -174,17 +183,23 @@ inventoryRoutes.patch(
 
 // ─── DELETE ROOM ───────────────────────────────────────────────
 
-inventoryRoutes.delete('/rooms/:roomId', requireAuth, async (c) => {
-  const roomId = c.req.param('roomId')
-  await invService.deleteRoom(roomId)
-  return c.json({ ok: true, data: null })
-})
+inventoryRoutes.delete(
+  '/rooms/:roomId',
+  requireAuth,
+  requireRole('admin', 'manager'),
+  async (c) => {
+    const roomId = c.req.param('roomId')
+    await invService.deleteRoom(roomId)
+    return c.json({ ok: true, data: null })
+  },
+)
 
 // ─── ADD ITEM ──────────────────────────────────────────────────
 
 inventoryRoutes.post(
   '/rooms/:roomId/items',
   requireAuth,
+  requireRole('admin', 'manager'),
   zValidator(
     'json',
     z.object({
@@ -220,6 +235,7 @@ inventoryRoutes.post(
 inventoryRoutes.patch(
   '/items/:itemId',
   requireAuth,
+  requireRole('admin', 'manager'),
   zValidator(
     'json',
     z.object({
@@ -255,44 +271,54 @@ inventoryRoutes.patch(
 
 // ─── DELETE ITEM ───────────────────────────────────────────────
 
-inventoryRoutes.delete('/items/:itemId', requireAuth, async (c) => {
-  const itemId = c.req.param('itemId')
-  await invService.deleteItem(itemId)
-  return c.json({ ok: true, data: null })
-})
+inventoryRoutes.delete(
+  '/items/:itemId',
+  requireAuth,
+  requireRole('admin', 'manager'),
+  async (c) => {
+    const itemId = c.req.param('itemId')
+    await invService.deleteItem(itemId)
+    return c.json({ ok: true, data: null })
+  },
+)
 
 // ─── UPLOAD ATTACHMENT ─────────────────────────────────────────
 
-inventoryRoutes.post('/:id/attachments', requireAuth, async (c) => {
-  const inventoryId = c.req.param('id')
-  const body = await c.req.parseBody()
-  // biome-ignore lint/complexity/useLiteralKeys: parseBody returns Record with dynamic keys
-  const file = body['file']
+inventoryRoutes.post(
+  '/:id/attachments',
+  requireAuth,
+  requireRole('admin', 'manager'),
+  async (c) => {
+    const inventoryId = c.req.param('id')
+    const body = await c.req.parseBody()
+    // biome-ignore lint/complexity/useLiteralKeys: parseBody returns Record with dynamic keys
+    const file = body['file']
 
-  if (!file || !(file instanceof File)) {
-    return c.json({ ok: false, error: { code: 'VALIDATION', message: 'Fichier requis' } }, 400)
-  }
+    if (!file || !(file instanceof File)) {
+      return c.json({ ok: false, error: { code: 'VALIDATION', message: 'Fichier requis' } }, 400)
+    }
 
-  // biome-ignore lint/complexity/useLiteralKeys: parseBody returns Record with dynamic keys
-  const roomId = (body['roomId'] as string) || undefined
-  // biome-ignore lint/complexity/useLiteralKeys: parseBody returns Record with dynamic keys
-  const caption = (body['caption'] as string) || undefined
-  // biome-ignore lint/complexity/useLiteralKeys: parseBody returns Record with dynamic keys
-  const itemId = (body['itemId'] as string) || undefined
+    // biome-ignore lint/complexity/useLiteralKeys: parseBody returns Record with dynamic keys
+    const roomId = (body['roomId'] as string) || undefined
+    // biome-ignore lint/complexity/useLiteralKeys: parseBody returns Record with dynamic keys
+    const caption = (body['caption'] as string) || undefined
+    // biome-ignore lint/complexity/useLiteralKeys: parseBody returns Record with dynamic keys
+    const itemId = (body['itemId'] as string) || undefined
 
-  const attachment = await invService.uploadAttachment(
-    inventoryId,
-    {
-      name: file.name,
-      size: file.size,
-      type: file.type,
-      data: await file.arrayBuffer(),
-    },
-    { roomId, caption, itemId },
-  )
+    const attachment = await invService.uploadAttachment(
+      inventoryId,
+      {
+        name: file.name,
+        size: file.size,
+        type: file.type,
+        data: await file.arrayBuffer(),
+      },
+      { roomId, caption, itemId },
+    )
 
-  return c.json({ ok: true, data: attachment }, 201)
-})
+    return c.json({ ok: true, data: attachment }, 201)
+  },
+)
 
 // ─── LIST ATTACHMENTS ──────────────────────────────────────────
 
@@ -333,6 +359,7 @@ inventoryRoutes.get('/attachments/:id/file', requireAuth, async (c) => {
 inventoryRoutes.post(
   '/:id/sign',
   requireAuth,
+  requireRole('admin', 'manager'),
   zValidator(
     'json',
     z.object({

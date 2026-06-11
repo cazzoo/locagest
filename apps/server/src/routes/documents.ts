@@ -1,7 +1,7 @@
 import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import { z } from 'zod'
-import { requireAuth } from '../middleware/auth.ts'
+import { requireAuth, requireRole } from '../middleware/auth.ts'
 import * as docService from '../services/documents.ts'
 
 const documentRoutes = new Hono()
@@ -48,6 +48,7 @@ documentRoutes.get('/:id/file', requireAuth, async (c) => {
 documentRoutes.post(
   '/upload',
   requireAuth,
+  requireRole('admin', 'manager'),
   async (c, next) => {
     const contentType = c.req.header('content-type') ?? ''
     if (!contentType.includes('multipart/form-data')) {
@@ -105,6 +106,7 @@ documentRoutes.post(
 documentRoutes.put(
   '/:id',
   requireAuth,
+  requireRole('admin', 'manager'),
   zValidator(
     'json',
     z.object({
@@ -132,6 +134,7 @@ documentRoutes.put(
 documentRoutes.post(
   '/request',
   requireAuth,
+  requireRole('admin', 'manager'),
   zValidator(
     'json',
     z.object({
@@ -149,12 +152,12 @@ documentRoutes.post(
   },
 )
 
-documentRoutes.post('/detect-expiring', requireAuth, async (c) => {
+documentRoutes.post('/detect-expiring', requireAuth, requireRole('admin', 'manager'), async (c) => {
   const expiring = await docService.detectExpiringDocuments()
   return c.json({ ok: true, data: expiring })
 })
 
-documentRoutes.delete('/:id', requireAuth, async (c) => {
+documentRoutes.delete('/:id', requireAuth, requireRole('admin', 'manager'), async (c) => {
   const id = c.req.param('id')
   await docService.deleteDocument(id)
   return c.json({ ok: true, data: null })

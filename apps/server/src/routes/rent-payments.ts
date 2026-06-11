@@ -2,7 +2,7 @@ import { zValidator } from '@hono/zod-validator'
 import { rentPaymentCreateSchema, rentPaymentUpdateSchema } from '@locagest/shared'
 import { Hono } from 'hono'
 import { z } from 'zod'
-import { requireAuth } from '../middleware/auth.ts'
+import { requireAuth, requireRole } from '../middleware/auth.ts'
 import * as rentService from '../services/rent-payments.ts'
 
 const rentRoutes = new Hono()
@@ -31,25 +31,41 @@ rentRoutes.get('/:id', requireAuth, async (c) => {
   return c.json({ ok: true, data: payment })
 })
 
-rentRoutes.post('/', requireAuth, zValidator('json', rentPaymentCreateSchema), async (c) => {
-  const input = c.req.valid('json')
-  const payment = await rentService.createRentPayment(input)
-  return c.json({ ok: true, data: payment }, 201)
-})
+rentRoutes.post(
+  '/',
+  requireAuth,
+  requireRole('admin', 'manager'),
+  zValidator('json', rentPaymentCreateSchema),
+  async (c) => {
+    const input = c.req.valid('json')
+    const payment = await rentService.createRentPayment(input)
+    return c.json({ ok: true, data: payment }, 201)
+  },
+)
 
-rentRoutes.put('/:id', requireAuth, zValidator('json', rentPaymentUpdateSchema), async (c) => {
-  const id = c.req.param('id')
-  const input = c.req.valid('json')
-  const payment = await rentService.updateRentPayment(id, input)
-  if (!payment) {
-    return c.json({ ok: false, error: { code: 'NOT_FOUND', message: 'Paiement introuvable' } }, 404)
-  }
-  return c.json({ ok: true, data: payment })
-})
+rentRoutes.put(
+  '/:id',
+  requireAuth,
+  requireRole('admin', 'manager'),
+  zValidator('json', rentPaymentUpdateSchema),
+  async (c) => {
+    const id = c.req.param('id')
+    const input = c.req.valid('json')
+    const payment = await rentService.updateRentPayment(id, input)
+    if (!payment) {
+      return c.json(
+        { ok: false, error: { code: 'NOT_FOUND', message: 'Paiement introuvable' } },
+        404,
+      )
+    }
+    return c.json({ ok: true, data: payment })
+  },
+)
 
 rentRoutes.post(
   '/generate-monthly',
   requireAuth,
+  requireRole('admin', 'manager'),
   zValidator(
     'json',
     z.object({
@@ -64,12 +80,12 @@ rentRoutes.post(
   },
 )
 
-rentRoutes.post('/detect-late', requireAuth, async (c) => {
+rentRoutes.post('/detect-late', requireAuth, requireRole('admin', 'manager'), async (c) => {
   const latePayments = await rentService.detectLatePayments()
   return c.json({ ok: true, data: latePayments })
 })
 
-rentRoutes.delete('/:id', requireAuth, async (c) => {
+rentRoutes.delete('/:id', requireAuth, requireRole('admin', 'manager'), async (c) => {
   const id = c.req.param('id')
   await rentService.deleteRentPayment(id)
   return c.json({ ok: true, data: null })
