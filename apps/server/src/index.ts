@@ -26,6 +26,7 @@ import { legalRoutes } from './routes/legal.ts'
 import { notificationRoutes } from './routes/notifications.ts'
 import { ownersRoutes } from './routes/owners.ts'
 import { propertiesRoutes } from './routes/properties.ts'
+import { quittanceRoutes } from './routes/quittance.ts'
 import { rentRoutes } from './routes/rent-payments.ts'
 import { reportsRoutes } from './routes/reports.ts'
 import { schedulerRoutes } from './routes/scheduler.ts'
@@ -64,6 +65,7 @@ app.route('/api/v1/properties', propertiesRoutes)
 app.route('/api/v1/tenants', tenantsRoutes)
 app.route('/api/v1/leases', leaseRoutes)
 app.route('/api/v1/rent', rentRoutes)
+app.route('/api/v1/quittances', quittanceRoutes)
 app.route('/api/v1/charges', chargesRoutes)
 app.route('/api/v1/documents', documentRoutes)
 app.route('/api/v1/document-imports', documentImportRoutes)

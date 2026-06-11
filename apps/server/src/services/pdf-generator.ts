@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import type { Inventory, InventoryItem, InventoryRoom } from '@locagest/shared'
 import PDFDocument from 'pdfkit'
 import type { BilanComptable } from './bilan.ts'
+import type { QuittanceData } from './quittance.ts'
 
 type RoomWithItems = InventoryRoom & { items: InventoryItem[] }
 
@@ -548,6 +549,166 @@ export async function generateBilanPdf(bilan: BilanComptable): Promise<Buffer> {
       "Ce document est fourni à titre informatif et ne remplace pas l'avis d'un expert-comptable.",
       { align: 'center' },
     )
+
+    doc.end()
+  })
+}
+
+const MONTH_LABELS = [
+  '',
+  'Janvier',
+  'Février',
+  'Mars',
+  'Avril',
+  'Mai',
+  'Juin',
+  'Juillet',
+  'Août',
+  'Septembre',
+  'Octobre',
+  'Novembre',
+  'Décembre',
+]
+
+export async function generateQuittancePdf(data: QuittanceData): Promise<Buffer> {
+  return new Promise((resolvePromise, reject) => {
+    const doc = new PDFDocument({
+      size: 'A4',
+      margins: { top: 50, bottom: 50, left: 50, right: 50 },
+    })
+    const chunks: Buffer[] = []
+
+    doc.on('data', (chunk: Buffer) => chunks.push(chunk))
+    doc.on('end', () => resolvePromise(Buffer.concat(chunks)))
+    doc.on('error', reject)
+
+    const pageWidth = doc.page.width - 100
+
+    doc.fontSize(18).font('Helvetica-Bold').text('Quittance de loyer', { align: 'center' })
+    doc.moveDown(0.3)
+    doc.fontSize(11).font('Helvetica')
+    doc.text(`Mois de ${MONTH_LABELS[data.periodMonth]} ${data.periodYear}`, { align: 'center' })
+    doc.moveDown(0.3)
+    if (data.leaseRef) {
+      doc.text(`Référence bail : ${data.leaseRef}`, { align: 'center' })
+    }
+
+    doc.moveDown(0.5)
+    doc
+      .moveTo(50, doc.y)
+      .lineTo(50 + pageWidth, doc.y)
+      .stroke()
+    doc.moveDown(0.5)
+
+    const formatDate = (d: Date | null): string => {
+      if (!d) return 'Non renseignée'
+      return d.toLocaleDateString('fr-FR')
+    }
+
+    doc.fontSize(10).font('Helvetica-Bold').text('Bailleur :')
+    doc.font('Helvetica').fontSize(9)
+    doc.text(data.landlord.name)
+    if (data.landlord.address) doc.text(data.landlord.address)
+    if (data.landlord.email) doc.text(data.landlord.email ?? '')
+    if (data.landlord.phone) doc.text(data.landlord.phone ?? '')
+    doc.moveDown(0.5)
+
+    doc.font('Helvetica-Bold').fontSize(10).text('Locataire :')
+    doc.font('Helvetica').fontSize(9)
+    doc.text(data.tenant.name)
+    if (data.tenant.address) doc.text(data.tenant.address)
+    doc.text(data.tenant.email)
+    doc.moveDown(0.5)
+
+    doc.font('Helvetica-Bold').fontSize(10).text('Logement :')
+    doc.font('Helvetica').fontSize(9)
+    doc.text(data.property.name)
+    doc.text(`${data.property.address}, ${data.property.postalCode} ${data.property.city}`)
+    doc.moveDown(0.8)
+
+    doc
+      .moveTo(50, doc.y)
+      .lineTo(50 + pageWidth, doc.y)
+      .stroke()
+    doc.moveDown(0.5)
+
+    doc.fontSize(12).font('Helvetica-Bold').text('Détail du paiement')
+    doc.moveDown(0.3)
+
+    const tableTop = doc.y
+    doc.fontSize(9).font('Helvetica-Bold')
+    doc.text('Désignation', 50, tableTop, { width: pageWidth * 0.5 })
+    doc.text('Montant', 50 + pageWidth * 0.5, tableTop, { width: pageWidth * 0.5, align: 'right' })
+    doc
+      .moveTo(50, tableTop + 12)
+      .lineTo(50 + pageWidth, tableTop + 12)
+      .stroke()
+
+    let rowY = tableTop + 16
+    doc.font('Helvetica').fontSize(9)
+
+    doc.text('Loyer hors charges', 50, rowY, { width: pageWidth * 0.5 })
+    doc.text(formatEuros(data.rentAmount), 50 + pageWidth * 0.5, rowY, {
+      width: pageWidth * 0.5,
+      align: 'right',
+    })
+    rowY += 18
+
+    if (data.chargesAmount > 0) {
+      doc.text('Provision pour charges', 50, rowY, { width: pageWidth * 0.5 })
+      doc.text(formatEuros(data.chargesAmount), 50 + pageWidth * 0.5, rowY, {
+        width: pageWidth * 0.5,
+        align: 'right',
+      })
+      rowY += 18
+    }
+
+    doc
+      .moveTo(50, rowY)
+      .lineTo(50 + pageWidth, rowY)
+      .stroke()
+    rowY += 4
+    doc.font('Helvetica-Bold').fontSize(10)
+    doc.text('Total payé', 50, rowY, { width: pageWidth * 0.5 })
+    doc.text(formatEuros(data.amountPaid), 50 + pageWidth * 0.5, rowY, {
+      width: pageWidth * 0.5,
+      align: 'right',
+    })
+    rowY += 24
+
+    doc.font('Helvetica').fontSize(9)
+    doc.text(`Date de paiement : ${formatDate(data.paidDate)}`, 50, rowY)
+    rowY += 14
+    doc.text(`Mode de paiement : ${data.paymentMethod ?? 'Non renseigné'}`, 50, rowY)
+    doc.y = rowY + 20
+
+    doc.moveDown(1)
+    doc
+      .moveTo(50, doc.y)
+      .lineTo(50 + pageWidth, doc.y)
+      .stroke()
+    doc.moveDown(0.5)
+
+    doc.fontSize(9).font('Helvetica')
+    doc.text(
+      'Je soussigné(e), propriétaire du logement désigné ci-dessus, reconnaît avoir reçu de la part du locataire la somme indiquée ci-dessus en paiement du loyer et des charges pour la période susvisée et en donne quittance, sous réserve de tous mes droits.',
+    )
+    doc.moveDown(1.5)
+
+    doc.text(
+      `Fait à ${data.landlord.address ? data.landlord.address.split(',').pop()?.trim() : '_______________'}, le ${new Date().toLocaleDateString('fr-FR')}`,
+    )
+    doc.moveDown(1)
+
+    doc.text('Signature du bailleur :', { align: 'right' })
+    doc.moveDown(2)
+    doc.font('Helvetica-Bold').text(data.landlord.name, { align: 'right' })
+
+    doc.moveDown(1.5)
+    doc.fontSize(7).font('Helvetica-Oblique')
+    doc.text(`Document généré par LocaGest le ${new Date().toLocaleDateString('fr-FR')}`, {
+      align: 'center',
+    })
 
     doc.end()
   })
