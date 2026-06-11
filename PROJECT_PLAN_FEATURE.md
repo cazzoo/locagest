@@ -9,7 +9,6 @@
 _(none remaining)_
 
 ### Medium Priority
-- **Quittance de Loyer Generation** — One-click rent receipt PDF generation per payment, batch generation for a month, email delivery to tenant
 - **Lease Document Generation** — Auto-generate lease contracts from property + tenant data, clause library, PDF output with signatures
 - **Charge Régularisation** — Annual charge regularization calculation per lease, compare provision vs actual, generate regularisation letter
 - **E2E Test Suite** — Cypress/Playwright tests covering critical user flows: auth, CRUD for all entities, document upload, inventory wizard, report generation
@@ -32,6 +31,7 @@ _(none remaining)_
 
 - **Authentication & User Management** — Session-based auth, role-based access (admin/manager/viewer), dev quick-login, initial setup wizard
 - **User Management with Owner Linking** — CRUD for app users, user-owner junction table linking users to owners (individual, SCI, indivision, company), admin user list page with owner linking, profile endpoint, seed data with realistic user-owner associations
+- **Quittance de Loyer** — One-click rent receipt PDF generation per paid payment, legal format with landlord/tenant/property/payment details, download from rent page, monthly listing API
 - **Owner Management** — Full CRUD for individuals, SCI, companies, indivision with nested SCI member management
 - **Property Management** — Full CRUD with detailed fields, DPE diagnostics, multi-owner support with ownership repartition visualization, third-party manager tracking
 - **Tenant Management** — Full CRUD with financial info, guarantor tracking, document linking

@@ -41,6 +41,13 @@
 - **API**: `GET /api/v1/auth/users` returns users with linked owners, `PUT /api/v1/auth/users/:id/owners` sets owner links, `GET /api/v1/auth/users/:id` gets single user with owners, `PUT /api/v1/auth/profile` updates current user profile
 - **Seed data**: admin linked to all 5 owners, manager linked to Pierre Dupont + SCI Parisienne, viewer linked to SCI Parisienne + Sophie Martin
 
+### Quittance de Loyer
+- **One-click PDF generation**: Download quittance (rent receipt) for any paid payment directly from the rent payments table
+- **Legal quittance format**: Full PDF with landlord info, tenant info, property address, payment breakdown (rent + charges), total paid, payment date and method, legal wording, signature area
+- **Smart filtering**: Only shows download button for payments with 'paid' status
+- **API**: `GET /api/v1/quittances/:paymentId` (JSON data), `GET /api/v1/quittances/:paymentId/pdf` (PDF download), `GET /api/v1/quittances/month/:year/:month` (list paid payments for a month)
+- **PDF contents**: Header with period and lease ref, landlord/tenant/property blocks, payment detail table (rent hors charges + provision pour charges), legal quittance text, signature placeholder
+
 ---
 
 ## Owner Management

@@ -7,7 +7,7 @@ import {
   type Tenant,
 } from '@locagest/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarPlus, CreditCard, Receipt, Sparkles } from 'lucide-react'
+import { CalendarPlus, CreditCard, Download, FileUp, Receipt, Sparkles } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { type SubmitHandler, useForm } from 'react-hook-form'
 import { Link } from 'react-router'
@@ -496,13 +496,26 @@ function RentPaymentsTable({
                     <PaymentStatusBadge status={payment.status} />
                   </td>
                   <td className="text-right">
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={() => onRecord(payment)}
-                    >
-                      Enregistrer
-                    </button>
+                    <div className="flex gap-1 justify-end">
+                      {payment.status === 'paid' && (
+                        <a
+                          className="btn btn-ghost btn-sm"
+                          href={`/api/v1/quittances/${payment.id}/pdf`}
+                          download
+                          title="Télécharger la quittance"
+                        >
+                          <Download className="w-4 h-4" />
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => onRecord(payment)}
+                      >
+                        <CreditCard className="w-4 h-4" />
+                        Pointer
+                      </button>
+                    </div>
                   </td>
                 </tr>
               )
@@ -677,9 +690,13 @@ function RecordPaymentModal({
   onClose: () => void
 }): React.ReactElement {
   const queryClient = useQueryClient()
+  const [proofFile, setProofFile] = useState<File | null>(null)
+  const [amountEuros, setAmountEuros] = useState<string>('0')
 
   const defaultPaidDate = payment?.paidDate ?? new Date()
   const defaultStatus = payment?.status === 'cancelled' ? 'paid' : (payment?.status ?? 'paid')
+
+  const remainingEuros = payment ? (payment.totalExpected - (payment.amountPaid || 0)) / 100 : 0
 
   const {
     register,
@@ -699,8 +716,10 @@ function RecordPaymentModal({
 
   useEffect(() => {
     if (payment) {
+      const centsToPay = payment.amountPaid || payment.totalExpected
+      setAmountEuros((centsToPay / 100).toFixed(2))
       reset({
-        amountPaid: payment.amountPaid || payment.totalExpected,
+        amountPaid: centsToPay,
         paidDate: payment.paidDate ?? new Date(),
         paymentMethod: payment.paymentMethod ?? 'virement',
         status: payment.status === 'cancelled' ? 'paid' : payment.status,
@@ -714,8 +733,22 @@ function RecordPaymentModal({
       if (!payment) throw new Error('Aucun paiement sélectionné')
       return unwrap(api.put<RentPayment>(`/api/v1/rent/${payment.id}`, input))
     },
-    onSuccess: () => {
+    onSuccess: async () => {
+      if (proofFile && payment) {
+        const formData = new FormData()
+        formData.append('file', proofFile)
+        formData.append('entityType', 'lease')
+        formData.append('entityId', payment.leaseId)
+        formData.append('category', 'payment_proof')
+        formData.append(
+          'label',
+          `Justificatif — ${MONTHS[payment.periodMonth - 1]} ${payment.periodYear}`,
+        )
+        await api.upload('/api/v1/documents/upload', formData)
+      }
       queryClient.invalidateQueries({ queryKey: ['rent'] })
+      queryClient.invalidateQueries({ queryKey: ['documents'] })
+      setProofFile(null)
       onClose()
     },
   })
@@ -741,13 +774,26 @@ function RecordPaymentModal({
 
   const monthLabel = MONTHS[payment.periodMonth - 1] ?? `Mois ${payment.periodMonth}`
 
+  const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const euros = e.target.value
+    setAmountEuros(euros)
+    const cents = Math.round(Number.parseFloat(euros || '0') * 100)
+    const hiddenInput = document.querySelector<HTMLInputElement>('input[name="amountPaid_hidden"]')
+    if (hiddenInput) hiddenInput.value = String(cents)
+  }
+
   return (
     <dialog ref={modalRef} className="modal">
       <div className="modal-box max-w-2xl">
         <h3 className="font-bold text-lg mb-1">Enregistrer le paiement</h3>
         <p className="text-sm text-base-content/60 mb-4">
           Échéance de {monthLabel} {payment.periodYear} — Attendu :{' '}
-          <span className="font-mono">{formatCurrency(payment.totalExpected)}</span>
+          <span className="font-mono font-bold">{formatCurrency(payment.totalExpected)}</span>
+          {remainingEuros > 0 && payment.status !== 'paid' && (
+            <span className="text-warning ml-2">
+              (Reste {formatCurrency(Math.round(remainingEuros * 100))})
+            </span>
+          )}
         </p>
 
         {updateMutation.isError && (
@@ -764,37 +810,77 @@ function RecordPaymentModal({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="form-control">
               <label className="label" htmlFor="record-amount">
-                <span className="label-text">Montant payé (en centimes)</span>
+                <span className="label-text">Montant payé (€)</span>
               </label>
+              <div className="join w-full">
+                <input
+                  id="record-amount-euros"
+                  type="number"
+                  step="0.01"
+                  min={0}
+                  className="input input-bordered join-item flex-1"
+                  value={amountEuros}
+                  onChange={handleAmountChange}
+                />
+                <span className="btn btn-disabled join-item">€</span>
+              </div>
               <input
-                id="record-amount"
-                type="number"
-                min={0}
-                className="input input-bordered w-full"
+                type="hidden"
                 {...register('amountPaid', { valueAsNumber: true })}
+                name="amountPaid_hidden"
               />
+              {payment.totalExpected > 0 && (
+                <div className="flex gap-2 mt-1">
+                  <button
+                    type="button"
+                    className="btn btn-xs btn-ghost"
+                    onClick={() => {
+                      setAmountEuros((payment.totalExpected / 100).toFixed(2))
+                      const hiddenInput = document.querySelector<HTMLInputElement>(
+                        'input[name="amountPaid_hidden"]',
+                      )
+                      if (hiddenInput) hiddenInput.value = String(payment.totalExpected)
+                    }}
+                  >
+                    Total ({formatCurrency(payment.totalExpected)})
+                  </button>
+                  {payment.amountPaid > 0 && (
+                    <button
+                      type="button"
+                      className="btn btn-xs btn-ghost"
+                      onClick={() => {
+                        setAmountEuros((payment.amountPaid / 100).toFixed(2))
+                        const hiddenInput = document.querySelector<HTMLInputElement>(
+                          'input[name="amountPaid_hidden"]',
+                        )
+                        if (hiddenInput) hiddenInput.value = String(payment.amountPaid)
+                      }}
+                    >
+                      Déjà payé ({formatCurrency(payment.amountPaid)})
+                    </button>
+                  )}
+                </div>
+              )}
               {errors.amountPaid && (
                 <span className="label-text-alt text-error mt-1">{errors.amountPaid.message}</span>
               )}
             </div>
 
             <div className="form-control">
-              <label className="label" htmlFor="record-status">
-                <span className="label-text">Statut</span>
+              <label className="label" htmlFor="record-date">
+                <span className="label-text">Date de paiement</span>
               </label>
-              <select
-                id="record-status"
-                className="select select-bordered w-full"
-                {...register('status')}
-              >
-                {PAYMENT_STATUSES.map((status) => (
-                  <option key={status} value={status}>
-                    {PAYMENT_STATUS_LABELS[status]}
-                  </option>
-                ))}
-              </select>
-              {errors.status && (
-                <span className="label-text-alt text-error mt-1">{errors.status.message}</span>
+              <input
+                id="record-date"
+                type="date"
+                defaultValue={toDateInputValue(defaultPaidDate)}
+                className="input input-bordered w-full"
+                {...register('paidDate', {
+                  setValueAs: (v: string) => (v === '' ? undefined : new Date(`${v}T00:00:00`)),
+                })}
+              />
+              {errors.paidDate && (
+                <span className="label-text-alt text-error mt-1">{errors.paidDate.message}</span>
               )}
             </div>
 
@@ -821,20 +907,43 @@ function RecordPaymentModal({
             </div>
 
             <div className="form-control">
-              <label className="label" htmlFor="record-date">
-                <span className="label-text">Date de paiement</span>
+              <label className="label" htmlFor="record-status">
+                <span className="label-text">Statut</span>
+              </label>
+              <select
+                id="record-status"
+                className="select select-bordered w-full"
+                {...register('status')}
+              >
+                {PAYMENT_STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {PAYMENT_STATUS_LABELS[status]}
+                  </option>
+                ))}
+              </select>
+              {errors.status && (
+                <span className="label-text-alt text-error mt-1">{errors.status.message}</span>
+              )}
+            </div>
+
+            <div className="form-control md:col-span-2">
+              <label className="label" htmlFor="record-proof">
+                <span className="label-text flex items-center gap-2">
+                  <FileUp className="w-4 h-4" />
+                  Justificatif (optionnel)
+                </span>
               </label>
               <input
-                id="record-date"
-                type="date"
-                defaultValue={toDateInputValue(defaultPaidDate)}
-                className="input input-bordered w-full"
-                {...register('paidDate', {
-                  setValueAs: (v: string) => (v === '' ? undefined : new Date(`${v}T00:00:00`)),
-                })}
+                id="record-proof"
+                type="file"
+                accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+                className="file-input file-input-bordered w-full"
+                onChange={(e) => setProofFile(e.target.files?.[0] ?? null)}
               />
-              {errors.paidDate && (
-                <span className="label-text-alt text-error mt-1">{errors.paidDate.message}</span>
+              {proofFile && (
+                <p className="text-xs text-base-content/60 mt-1">
+                  {proofFile.name} ({(proofFile.size / 1024).toFixed(1)} Ko)
+                </p>
               )}
             </div>
 
@@ -845,7 +954,7 @@ function RecordPaymentModal({
               <textarea
                 id="record-notes"
                 className="textarea textarea-bordered w-full"
-                rows={3}
+                rows={2}
                 {...register('notes')}
               />
             </div>
@@ -857,6 +966,7 @@ function RecordPaymentModal({
               className="btn btn-ghost"
               onClick={() => {
                 updateMutation.reset()
+                setProofFile(null)
                 onClose()
               }}
             >
@@ -864,7 +974,7 @@ function RecordPaymentModal({
             </button>
             <button type="submit" className="btn btn-primary" disabled={isSubmitting}>
               {isSubmitting && <span className="loading loading-spinner loading-sm" />}
-              Enregistrer
+              Enregistrer le paiement
             </button>
           </div>
         </form>
