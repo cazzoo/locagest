@@ -4,6 +4,7 @@ export {
   DOCUMENT_CATEGORY_LABELS,
   REQUIRED_TENANT_DOCUMENTS,
 } from './document-types.ts'
+export type { IrlQuarter } from './french-law.ts'
 export {
   CHARGE_REGULARIZATION_DEADLINE_MONTH,
   DEPOSIT_LIMITS,
@@ -15,7 +16,6 @@ export {
   LEASE_DURATIONS,
   REQUIRED_DIAGNOSTICS,
 } from './french-law.ts'
-export type { IrlQuarter } from './french-law.ts'
 export {
   CONDITION_LABELS,
   CONDITION_LEVELS,
@@ -42,6 +42,7 @@ export {
   ROOM_TYPES,
 } from './lease-types.ts'
 export { ROOM_TEMPLATES } from './room-templates.ts'
+export type { TaxRegime } from './tax-regimes.ts'
 export {
   DEDUCTIBLE_CHARGE_CATEGORIES,
   MICRO_FONCIER_ABATTEMENT_PCT,
@@ -50,4 +51,3 @@ export {
   TAX_REGIME_LABELS,
   TAX_REGIMES,
 } from './tax-regimes.ts'
-export type { TaxRegime } from './tax-regimes.ts'
