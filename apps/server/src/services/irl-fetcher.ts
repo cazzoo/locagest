@@ -86,6 +86,19 @@ export async function getLatestIrlValue(): Promise<{ quarter: IrlQuarter; value:
   return getLatestIrl()
 }
 
+export async function getIrlValueForQuarter(
+  quarter: string,
+): Promise<{ quarter: IrlQuarter; value: number } | null> {
+  const typed = quarter as IrlQuarter
+  if (IRL_BASE[typed] != null) {
+    return { quarter: typed, value: IRL_BASE[typed] }
+  }
+  const db = getDb()
+  const [row] = await db.select().from(irlHistory).where(eq(irlHistory.quarter, typed)).limit(1)
+  if (row) return { quarter: row.quarter as IrlQuarter, value: row.value }
+  return null
+}
+
 export async function getIrlHistory(): Promise<IrlEntry[]> {
   const db = getDb()
   const rows = await db.select().from(irlHistory).orderBy(desc(irlHistory.quarter))

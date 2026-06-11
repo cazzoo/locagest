@@ -2,7 +2,7 @@ import { getDb } from '@locagest/db'
 import { leases, owners, properties, propertyOwners, tenants } from '@locagest/db/schema'
 import type { IrlQuarter } from '@locagest/shared'
 import { and, desc, eq } from 'drizzle-orm'
-import { getLatestIrlValue } from './irl-fetcher.ts'
+import { getIrlValueForQuarter, getLatestIrlValue } from './irl-fetcher.ts'
 import { sendNotification } from './notifications.ts'
 import type { IndexationNoticeData } from './pdf-generator.ts'
 
@@ -70,26 +70,31 @@ export async function getLeasesDueForRevision(): Promise<RevisionPreview[]> {
     if (lastRevision && lastRevision >= revisionDate) continue
 
     if (revisionDate < thirtyDaysAgo && !lastRevision) {
-      results.push(buildPreview(lease, property, tenant, revisionDate, latestIrl))
+      results.push(await buildPreview(lease, property, tenant, revisionDate, latestIrl))
       continue
     }
 
     if (revisionDate <= now) {
-      results.push(buildPreview(lease, property, tenant, revisionDate, latestIrl))
+      results.push(await buildPreview(lease, property, tenant, revisionDate, latestIrl))
     }
   }
 
   return results
 }
 
-function buildPreview(
+async function buildPreview(
   lease: typeof leases.$inferSelect,
   property: typeof properties.$inferSelect,
   tenant: typeof tenants.$inferSelect,
   revisionDate: Date,
   latestIrl: { quarter: IrlQuarter; value: number },
 ): RevisionPreview {
-  const oldIrl = lease.lastIndexationRate ?? latestIrl.value
+  const referenceQuarter = formatQuarter(lease.startDate)
+  const refIrl = await getIrlValueForQuarter(referenceQuarter)
+  const oldIrl = lease.lastIndexationRate ?? refIrl?.value ?? latestIrl.value
+  const oldIrlQuarter = lease.lastIndexationRate
+    ? await getIrlQuarterForValue(lease.lastIndexationRate)
+    : referenceQuarter
   const { newRent, increaseAmount, increasePercent } = computeRevision(
     lease.rentAmount,
     oldIrl,
@@ -101,8 +106,8 @@ function buildPreview(
     propertyName: property.name,
     tenantName: `${tenant.firstName} ${tenant.lastName}`,
     currentRent: lease.rentAmount,
-    currentIrlValue: lease.lastIndexationRate ?? null,
-    currentIrlQuarter: null,
+    currentIrlValue: lease.lastIndexationRate ?? refIrl?.value ?? null,
+    currentIrlQuarter: oldIrlQuarter,
     newIrlValue: latestIrl.value,
     newIrlQuarter: latestIrl.quarter,
     newRent,
@@ -124,7 +129,9 @@ export async function applyRevision(leaseId: string): Promise<{
   if (lease.status !== 'active' || lease.indexationType !== 'irl') return null
 
   const latestIrl = await getLatestIrlValue()
-  const oldIrl = lease.lastIndexationRate ?? latestIrl.value
+  const referenceQuarter = formatQuarter(lease.startDate)
+  const refIrl = await getIrlValueForQuarter(referenceQuarter)
+  const oldIrl = lease.lastIndexationRate ?? refIrl?.value ?? latestIrl.value
   const { newRent } = computeRevision(lease.rentAmount, oldIrl, latestIrl.value)
 
   const now = new Date()
@@ -189,13 +196,15 @@ export async function buildIndexationNotice(leaseId: string): Promise<Indexation
 
   const landlord = ownerRows[0]?.owner
   const latestIrl = await getLatestIrlValue()
-  const oldIrl = lease.lastIndexationRate ?? latestIrl.value
+  const referenceQuarter = formatQuarter(lease.startDate)
+  const refIrl = await getIrlValueForQuarter(referenceQuarter)
+  const oldIrl = lease.lastIndexationRate ?? refIrl?.value ?? latestIrl.value
   const { newRent, increasePercent } = computeRevision(lease.rentAmount, oldIrl, latestIrl.value)
   const revisionDate = getRevisionDate(lease.startDate, new Date())
 
   const oldIrlQuarter = lease.lastIndexationRate
     ? await getIrlQuarterForValue(lease.lastIndexationRate)
-    : formatQuarter(lease.startDate)
+    : referenceQuarter
 
   return {
     landlordName: landlord?.name ?? 'Bailleur',
