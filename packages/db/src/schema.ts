@@ -20,23 +20,31 @@ export const users = sqliteTable('users', {
 })
 
 // === SESSIONS ===
-export const sessions = sqliteTable('sessions', {
-  id: text('id').primaryKey(),
-  userId: text('user_id')
-    .notNull()
-    .references(() => users.id, { onDelete: 'cascade' }),
-  expiresAt: integer('expires_at', { mode: 'timestamp' }).notNull(),
-})
+export const sessions = sqliteTable(
+  'sessions',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    expiresAt: integer('expires_at', { mode: 'timestamp' }).notNull(),
+  },
+  (table) => [index('idx_sessions_user').on(table.userId)],
+)
 
 // === USER-OWNER LINK ===
-export const userOwners = sqliteTable('user_owners', {
-  userId: text('user_id')
-    .notNull()
-    .references(() => users.id, { onDelete: 'cascade' }),
-  ownerId: text('owner_id')
-    .notNull()
-    .references(() => owners.id, { onDelete: 'cascade' }),
-})
+export const userOwners = sqliteTable(
+  'user_owners',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    ownerId: text('owner_id')
+      .notNull()
+      .references(() => owners.id, { onDelete: 'cascade' }),
+  },
+  (table) => [index('idx_user_owners_user').on(table.userId)],
+)
 
 // === OWNERS ===
 export const owners = sqliteTable('owners', {
@@ -58,16 +66,20 @@ export const owners = sqliteTable('owners', {
 })
 
 // === SCI MEMBERS ===
-export const sciMembers = sqliteTable('sci_members', {
-  id: text('id').primaryKey(),
-  sciId: text('sci_id')
-    .notNull()
-    .references(() => owners.id, { onDelete: 'cascade' }),
-  memberName: text('member_name').notNull(),
-  memberType: text('member_type', { enum: ['associe', 'gerant'] }).notNull(),
-  partsSociales: integer('parts_sociales'),
-  ownershipPct: integer('ownership_pct'),
-})
+export const sciMembers = sqliteTable(
+  'sci_members',
+  {
+    id: text('id').primaryKey(),
+    sciId: text('sci_id')
+      .notNull()
+      .references(() => owners.id, { onDelete: 'cascade' }),
+    memberName: text('member_name').notNull(),
+    memberType: text('member_type', { enum: ['associe', 'gerant'] }).notNull(),
+    partsSociales: integer('parts_sociales'),
+    ownershipPct: integer('ownership_pct'),
+  },
+  (table) => [index('idx_sci_members_sci').on(table.sciId)],
+)
 
 // === PROPERTIES ===
 export const properties = sqliteTable('properties', {
@@ -109,18 +121,22 @@ export const properties = sqliteTable('properties', {
 })
 
 // === PROPERTY OWNERS (junction) ===
-export const propertyOwners = sqliteTable('property_owners', {
-  propertyId: text('property_id')
-    .notNull()
-    .references(() => properties.id, { onDelete: 'cascade' }),
-  ownerId: text('owner_id')
-    .notNull()
-    .references(() => owners.id, { onDelete: 'cascade' }),
-  ownershipPct: integer('ownership_pct').notNull(),
-  acquisitionDate: integer('acquisition_date', { mode: 'timestamp' }),
-  purchasePrice: integer('purchase_price'),
-  isPrimary: integer('is_primary', { mode: 'boolean' }).notNull().default(false),
-})
+export const propertyOwners = sqliteTable(
+  'property_owners',
+  {
+    propertyId: text('property_id')
+      .notNull()
+      .references(() => properties.id, { onDelete: 'cascade' }),
+    ownerId: text('owner_id')
+      .notNull()
+      .references(() => owners.id, { onDelete: 'cascade' }),
+    ownershipPct: integer('ownership_pct').notNull(),
+    acquisitionDate: integer('acquisition_date', { mode: 'timestamp' }),
+    purchasePrice: integer('purchase_price'),
+    isPrimary: integer('is_primary', { mode: 'boolean' }).notNull().default(false),
+  },
+  (table) => [index('idx_property_owners_property').on(table.propertyId)],
+)
 
 // === TENANTS ===
 export const tenants = sqliteTable('tenants', {
@@ -206,22 +222,26 @@ export const leases = sqliteTable(
 )
 
 // === LEASE DOCUMENTS ===
-export const leaseDocuments = sqliteTable('lease_documents', {
-  id: text('id').primaryKey(),
-  leaseId: text('lease_id')
-    .notNull()
-    .references(() => leases.id, { onDelete: 'cascade' }),
-  type: text('type', {
-    enum: ['contract', 'annexe', 'addendum', 'notice'],
-  }).notNull(),
-  filePath: text('file_path').notNull(),
-  fileName: text('file_name').notNull(),
-  fileSize: integer('file_size').notNull(),
-  mimeType: text('mime_type').notNull(),
-  uploadedAt: integer('uploaded_at', { mode: 'timestamp' })
-    .notNull()
-    .$defaultFn(() => new Date()),
-})
+export const leaseDocuments = sqliteTable(
+  'lease_documents',
+  {
+    id: text('id').primaryKey(),
+    leaseId: text('lease_id')
+      .notNull()
+      .references(() => leases.id, { onDelete: 'cascade' }),
+    type: text('type', {
+      enum: ['contract', 'annexe', 'addendum', 'notice'],
+    }).notNull(),
+    filePath: text('file_path').notNull(),
+    fileName: text('file_name').notNull(),
+    fileSize: integer('file_size').notNull(),
+    mimeType: text('mime_type').notNull(),
+    uploadedAt: integer('uploaded_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [index('idx_lease_documents_lease').on(table.leaseId)],
+)
 
 // === RENT PAYMENTS ===
 export const rentPayments = sqliteTable(
@@ -346,107 +366,123 @@ export const documents = sqliteTable(
 )
 
 // === INVENTORIES (État des Lieux) ===
-export const inventories = sqliteTable('inventories', {
-  id: text('id').primaryKey(),
-  leaseId: text('lease_id')
-    .notNull()
-    .references(() => leases.id, { onDelete: 'cascade' }),
-  type: text('type', { enum: ['entry', 'exit', 'intermediate'] }).notNull(),
-  status: text('status', {
-    enum: ['draft', 'in_progress', 'completed', 'signed'],
-  })
-    .notNull()
-    .default('draft'),
-  date: integer('date', { mode: 'timestamp' }),
-  conductedBy: text('conducted_by'),
-  propertyCondition: text('property_condition', {
-    enum: ['good', 'fair', 'poor'],
-  }),
-  generalNotes: text('general_notes'),
-  landlordSignature: text('landlord_signature'),
-  tenantSignature: text('tenant_signature'),
-  signedAt: integer('signed_at', { mode: 'timestamp' }),
-  pdfPath: text('pdf_path'),
-  createdAt: integer('created_at', { mode: 'timestamp' })
-    .notNull()
-    .$defaultFn(() => new Date()),
-  updatedAt: integer('updated_at', { mode: 'timestamp' })
-    .notNull()
-    .$defaultFn(() => new Date()),
-})
+export const inventories = sqliteTable(
+  'inventories',
+  {
+    id: text('id').primaryKey(),
+    leaseId: text('lease_id')
+      .notNull()
+      .references(() => leases.id, { onDelete: 'cascade' }),
+    type: text('type', { enum: ['entry', 'exit', 'intermediate'] }).notNull(),
+    status: text('status', {
+      enum: ['draft', 'in_progress', 'completed', 'signed'],
+    })
+      .notNull()
+      .default('draft'),
+    date: integer('date', { mode: 'timestamp' }),
+    conductedBy: text('conducted_by'),
+    propertyCondition: text('property_condition', {
+      enum: ['good', 'fair', 'poor'],
+    }),
+    generalNotes: text('general_notes'),
+    landlordSignature: text('landlord_signature'),
+    tenantSignature: text('tenant_signature'),
+    signedAt: integer('signed_at', { mode: 'timestamp' }),
+    pdfPath: text('pdf_path'),
+    createdAt: integer('created_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    updatedAt: integer('updated_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [index('idx_inventories_lease').on(table.leaseId)],
+)
 
 // === INVENTORY ROOMS ===
-export const inventoryRooms = sqliteTable('inventory_rooms', {
-  id: text('id').primaryKey(),
-  inventoryId: text('inventory_id')
-    .notNull()
-    .references(() => inventories.id, { onDelete: 'cascade' }),
-  roomName: text('room_name').notNull(),
-  roomType: text('room_type', {
-    enum: [
-      'living_room',
-      'kitchen',
-      'bedroom',
-      'bathroom',
-      'toilet',
-      'entrance',
-      'balcony',
-      'garage',
-      'other',
-    ],
-  }).notNull(),
-  overallCondition: text('overall_condition', {
-    enum: ['good', 'fair', 'poor', 'new'],
-  }),
-  notes: text('notes'),
-  sortOrder: integer('sort_order').notNull().default(0),
-})
+export const inventoryRooms = sqliteTable(
+  'inventory_rooms',
+  {
+    id: text('id').primaryKey(),
+    inventoryId: text('inventory_id')
+      .notNull()
+      .references(() => inventories.id, { onDelete: 'cascade' }),
+    roomName: text('room_name').notNull(),
+    roomType: text('room_type', {
+      enum: [
+        'living_room',
+        'kitchen',
+        'bedroom',
+        'bathroom',
+        'toilet',
+        'entrance',
+        'balcony',
+        'garage',
+        'other',
+      ],
+    }).notNull(),
+    overallCondition: text('overall_condition', {
+      enum: ['good', 'fair', 'poor', 'new'],
+    }),
+    notes: text('notes'),
+    sortOrder: integer('sort_order').notNull().default(0),
+  },
+  (table) => [index('idx_inventory_rooms_inventory').on(table.inventoryId)],
+)
 
 // === INVENTORY ITEMS ===
-export const inventoryItems = sqliteTable('inventory_items', {
-  id: text('id').primaryKey(),
-  roomId: text('room_id')
-    .notNull()
-    .references(() => inventoryRooms.id, { onDelete: 'cascade' }),
-  itemName: text('item_name').notNull(),
-  itemType: text('item_type', {
-    enum: [
-      'wall',
-      'floor',
-      'ceiling',
-      'window',
-      'door',
-      'fixture',
-      'appliance',
-      'furniture',
-      'other',
-    ],
-  }).notNull(),
-  condition: text('condition', {
-    enum: ['good', 'fair', 'poor', 'new', 'damaged'],
-  }).notNull(),
-  description: text('description'),
-  photoPaths: text('photo_paths'), // JSON array
-  requiresRepair: integer('requires_repair', { mode: 'boolean' }).notNull().default(false),
-  repairEstimate: integer('repair_estimate'),
-  notes: text('notes'),
-  sortOrder: integer('sort_order').notNull().default(0),
-})
+export const inventoryItems = sqliteTable(
+  'inventory_items',
+  {
+    id: text('id').primaryKey(),
+    roomId: text('room_id')
+      .notNull()
+      .references(() => inventoryRooms.id, { onDelete: 'cascade' }),
+    itemName: text('item_name').notNull(),
+    itemType: text('item_type', {
+      enum: [
+        'wall',
+        'floor',
+        'ceiling',
+        'window',
+        'door',
+        'fixture',
+        'appliance',
+        'furniture',
+        'other',
+      ],
+    }).notNull(),
+    condition: text('condition', {
+      enum: ['good', 'fair', 'poor', 'new', 'damaged'],
+    }).notNull(),
+    description: text('description'),
+    photoPaths: text('photo_paths'), // JSON array
+    requiresRepair: integer('requires_repair', { mode: 'boolean' }).notNull().default(false),
+    repairEstimate: integer('repair_estimate'),
+    notes: text('notes'),
+    sortOrder: integer('sort_order').notNull().default(0),
+  },
+  (table) => [index('idx_inventory_items_room').on(table.roomId)],
+)
 
 // === INVENTORY ATTACHMENTS ===
-export const inventoryAttachments = sqliteTable('inventory_attachments', {
-  id: text('id').primaryKey(),
-  inventoryId: text('inventory_id')
-    .notNull()
-    .references(() => inventories.id, { onDelete: 'cascade' }),
-  roomId: text('room_id').references(() => inventoryRooms.id, { onDelete: 'cascade' }),
-  filePath: text('file_path').notNull(),
-  fileName: text('file_name').notNull(),
-  fileSize: integer('file_size').notNull(),
-  mimeType: text('mime_type').notNull(),
-  caption: text('caption'),
-  takenAt: integer('taken_at', { mode: 'timestamp' }),
-})
+export const inventoryAttachments = sqliteTable(
+  'inventory_attachments',
+  {
+    id: text('id').primaryKey(),
+    inventoryId: text('inventory_id')
+      .notNull()
+      .references(() => inventories.id, { onDelete: 'cascade' }),
+    roomId: text('room_id').references(() => inventoryRooms.id, { onDelete: 'cascade' }),
+    filePath: text('file_path').notNull(),
+    fileName: text('file_name').notNull(),
+    fileSize: integer('file_size').notNull(),
+    mimeType: text('mime_type').notNull(),
+    caption: text('caption'),
+    takenAt: integer('taken_at', { mode: 'timestamp' }),
+  },
+  (table) => [index('idx_inventory_attachments_inventory').on(table.inventoryId)],
+)
 
 // === TASKS ===
 export const tasks = sqliteTable(
@@ -583,58 +619,70 @@ export const notificationsLog = sqliteTable(
 )
 
 // === AI CONVERSATIONS ===
-export const aiConversations = sqliteTable('ai_conversations', {
-  id: text('id').primaryKey(),
-  userId: text('user_id')
-    .notNull()
-    .references(() => users.id, { onDelete: 'cascade' }),
-  title: text('title'),
-  contextType: text('context_type', {
-    enum: ['general', 'lease_analysis', 'legal_question', 'document_review'],
-  }),
-  contextEntityType: text('context_entity_type'),
-  contextEntityId: text('context_entity_id'),
-  createdAt: integer('created_at', { mode: 'timestamp' })
-    .notNull()
-    .$defaultFn(() => new Date()),
-  updatedAt: integer('updated_at', { mode: 'timestamp' })
-    .notNull()
-    .$defaultFn(() => new Date()),
-})
+export const aiConversations = sqliteTable(
+  'ai_conversations',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    title: text('title'),
+    contextType: text('context_type', {
+      enum: ['general', 'lease_analysis', 'legal_question', 'document_review'],
+    }),
+    contextEntityType: text('context_entity_type'),
+    contextEntityId: text('context_entity_id'),
+    createdAt: integer('created_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    updatedAt: integer('updated_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [index('idx_ai_conversations_user').on(table.userId)],
+)
 
 // === AI MESSAGES ===
-export const aiMessages = sqliteTable('ai_messages', {
-  id: text('id').primaryKey(),
-  conversationId: text('conversation_id')
-    .notNull()
-    .references(() => aiConversations.id, { onDelete: 'cascade' }),
-  role: text('role', { enum: ['user', 'assistant', 'system'] }).notNull(),
-  content: text('content').notNull(),
-  model: text('model'),
-  tokensUsed: integer('tokens_used'),
-  createdAt: integer('created_at', { mode: 'timestamp' })
-    .notNull()
-    .$defaultFn(() => new Date()),
-})
+export const aiMessages = sqliteTable(
+  'ai_messages',
+  {
+    id: text('id').primaryKey(),
+    conversationId: text('conversation_id')
+      .notNull()
+      .references(() => aiConversations.id, { onDelete: 'cascade' }),
+    role: text('role', { enum: ['user', 'assistant', 'system'] }).notNull(),
+    content: text('content').notNull(),
+    model: text('model'),
+    tokensUsed: integer('tokens_used'),
+    createdAt: integer('created_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [index('idx_ai_messages_conversation').on(table.conversationId)],
+)
 
 // === AI PENDING ACTIONS (for tool-call confirmation flow) ===
-export const aiPendingActions = sqliteTable('ai_pending_actions', {
-  id: text('id').primaryKey(),
-  conversationId: text('conversation_id')
-    .notNull()
-    .references(() => aiConversations.id, { onDelete: 'cascade' }),
-  toolName: text('tool_name').notNull(),
-  toolArgs: text('tool_args').notNull(),
-  description: text('description').notNull(),
-  status: text('status', { enum: ['pending', 'approved', 'rejected', 'executed', 'failed'] })
-    .notNull()
-    .default('pending'),
-  result: text('result'),
-  createdAt: integer('created_at', { mode: 'timestamp' })
-    .notNull()
-    .$defaultFn(() => new Date()),
-  resolvedAt: integer('resolved_at', { mode: 'timestamp' }),
-})
+export const aiPendingActions = sqliteTable(
+  'ai_pending_actions',
+  {
+    id: text('id').primaryKey(),
+    conversationId: text('conversation_id')
+      .notNull()
+      .references(() => aiConversations.id, { onDelete: 'cascade' }),
+    toolName: text('tool_name').notNull(),
+    toolArgs: text('tool_args').notNull(),
+    description: text('description').notNull(),
+    status: text('status', { enum: ['pending', 'approved', 'rejected', 'executed', 'failed'] })
+      .notNull()
+      .default('pending'),
+    result: text('result'),
+    createdAt: integer('created_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    resolvedAt: integer('resolved_at', { mode: 'timestamp' }),
+  },
+  (table) => [index('idx_ai_pending_actions_conversation').on(table.conversationId)],
+)
 
 // === DOCUMENT IMPORT JOBS ===
 export const documentImportJobs = sqliteTable(
