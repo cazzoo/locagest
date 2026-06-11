@@ -23,6 +23,7 @@ import {
   settings,
   tasks,
   tenants,
+  userOwners,
   users,
 } from '@locagest/db/schema'
 import bcrypt from 'bcryptjs'
@@ -2141,6 +2142,47 @@ async function seedIrlHistory(db: ReturnType<typeof getDb>): Promise<void> {
   )
 }
 
+// ─── USER-OWNER LINKS ────────────────────────────────────────────────────────
+
+async function seedUserOwners(
+  db: ReturnType<typeof getDb>,
+  userIds: Record<string, string>,
+  ownerIds: Record<string, string>,
+): Promise<void> {
+  const [existing] = await db.select({ count: sql<number>`count(*)` }).from(userOwners)
+  if (existing.count > 0) return
+
+  const adminUserId = userIds['admin@locagest.fr']
+  const managerUserId = userIds['manager@locagest.fr']
+  const viewerUserId = userIds['viewer@locagest.fr']
+
+  const links: Array<{ userId: string; ownerId: string }> = []
+
+  if (adminUserId) {
+    for (const ownerId of Object.values(ownerIds)) {
+      links.push({ userId: adminUserId, ownerId })
+    }
+  }
+
+  if (managerUserId && ownerIds.dupont) {
+    links.push({ userId: managerUserId, ownerId: ownerIds.dupont })
+  }
+  if (managerUserId && ownerIds.sci_parisienne) {
+    links.push({ userId: managerUserId, ownerId: ownerIds.sci_parisienne })
+  }
+
+  if (viewerUserId && ownerIds.sci_parisienne) {
+    links.push({ userId: viewerUserId, ownerId: ownerIds.sci_parisienne })
+  }
+  if (viewerUserId && ownerIds.martin) {
+    links.push({ userId: viewerUserId, ownerId: ownerIds.martin })
+  }
+
+  if (links.length > 0) {
+    await db.insert(userOwners).values(links)
+  }
+}
+
 // ─── MAIN SEED FUNCTION ───────────────────────────────────────────────────────
 
 export async function runSeed(): Promise<{ seeded: string[]; skipped: string[] }> {
@@ -2205,6 +2247,16 @@ export async function runSeed(): Promise<{ seeded: string[]; skipped: string[] }
 
   const ownerIds = phase1Results.owners as Record<string, string> | null
   const userIds = phase1Results.users as Record<string, string>
+
+  // Phase 1.5: user-owner links (needs users + owners)
+  if (ownerIds && userIds) {
+    const linkCountBefore = (await db.select({ count: sql<number>`count(*)` }).from(userOwners))[0]
+      .count
+    await seedUserOwners(db, userIds, ownerIds)
+    const linkCountAfter = (await db.select({ count: sql<number>`count(*)` }).from(userOwners))[0]
+      .count
+    linkCountAfter > linkCountBefore ? seeded.push('user_owners') : skipped.push('user_owners')
+  }
 
   // Phase 2: properties (needs owners)
   const propCountBefore = (await db.select({ count: sql<number>`count(*)` }).from(properties))[0]

@@ -6,7 +6,7 @@
 ## Features to add
 
 ### High Priority
-- **Bilan Comptable** — Generate annual accounting reports per owner/SCI: income statement, balance sheet, member distribution, exportable as PDF
+_(none remaining)_
 
 ### Medium Priority
 - **Quittance de Loyer Generation** — One-click rent receipt PDF generation per payment, batch generation for a month, email delivery to tenant
@@ -31,6 +31,7 @@
 ## Features implemented
 
 - **Authentication & User Management** — Session-based auth, role-based access (admin/manager/viewer), dev quick-login, initial setup wizard
+- **User Management with Owner Linking** — CRUD for app users, user-owner junction table linking users to owners (individual, SCI, indivision, company), admin user list page with owner linking, profile endpoint, seed data with realistic user-owner associations
 - **Owner Management** — Full CRUD for individuals, SCI, companies, indivision with nested SCI member management
 - **Property Management** — Full CRUD with detailed fields, DPE diagnostics, multi-owner support with ownership repartition visualization, third-party manager tracking
 - **Tenant Management** — Full CRUD with financial info, guarantor tracking, document linking
@@ -45,6 +46,7 @@
 - **French Legal Update Engine** — RSS monitoring (service-public.fr, ANIL, INC), change detection via content hashing, LLM-powered analysis, approval workflow (detected→reviewed→approved→applied), manual update entry
 - **Reporting & Tax** — Annual income/charge reports per property, owner distribution reports, CSV export, dashboard KPIs, fiscal year management
 - **AI Tax Assistant** — Tax regime auto-detection (micro-foncier, réel, SCI), deduction optimization, per-owner net taxable breakdown with SCI member distributions, LLM-powered tax guidance via AI assistant, missing deduction alerts, regime comparison with savings calculation
+- **Bilan Comptable** — Annual accounting reports per owner/SCI: compte de résultat (produits/charges), bilan simplifié (actif/passif), SCI member répartition, per-property detail, PDF export, AI integration via `get_bilan_comptable` tool
 - **Dashboard** — Stats cards, financial overview, alerts (overdue rent, expiring docs, upcoming lease ends), recent activity
 - **Global Search** — Search across all entity types from topbar
 - **Settings** — App config, LLM provider/key/model, notification channel config, backup/restore, theme selection

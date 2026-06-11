@@ -31,6 +31,16 @@
 | manager@locagest.fr | Test1234! | manager |
 | viewer@locagest.fr | Test1234! | viewer |
 
+### User-Owner Linking
+- **Junction table `user_owners`**: Links app users to owners (individual, SCI, indivision, company)
+- A user linked to an SCI/indivision owner is treated as a member of that entity
+- A user linked to an individual owner represents that person
+- **Admin user list**: `/users` page with full CRUD — create users, edit roles, delete, link owners
+- **Owner linking UI**: Per-user checkbox list of all owners, with save action
+- **Profile endpoint**: `GET /api/v1/auth/session` now returns the user profile with linked owners
+- **API**: `GET /api/v1/auth/users` returns users with linked owners, `PUT /api/v1/auth/users/:id/owners` sets owner links, `GET /api/v1/auth/users/:id` gets single user with owners, `PUT /api/v1/auth/profile` updates current user profile
+- **Seed data**: admin linked to all 5 owners, manager linked to Pierre Dupont + SCI Parisienne, viewer linked to SCI Parisienne + Sophie Martin
+
 ---
 
 ## Owner Management
@@ -363,6 +373,17 @@ Info, Minor, Major, Critical
 - **AI integration**: `get_tax_summary` tool in AI assistant provides full fiscal context — ask the AI about your tax situation and get data-driven answers
 - **API**: `GET /api/v1/tax/optimization?year=YYYY` returns full optimization report
 
+### Bilan Comptable
+- **Compte de résultat**: Produits (loyers encaissés, pénalités de retard) and charges déductibles (by category) with totals and résultat net
+- **Bilan simplifié**: Actif (dépôts de garantie détenus) and Passif (capital social, résultat de l'exercice) with totals
+- **Répartition SCI**: For SCI/indivision owners, per-member quote-part of résultat based on ownership percentage
+- **Détail par bien**: Per-property gross rent, deductible charges, net result, and charge breakdown by category
+- **Ownership % calculations**: All amounts prorated by ownership percentage for multi-owner properties
+- **PDF export**: Full bilan comptable PDF with all sections — downloadable from `/bilan` page
+- **AI integration**: `get_bilan_comptable` tool (14th AI tool) provides full accounting context to the AI assistant
+- **Dedicated dashboard**: `/bilan` page with year/owner selectors, summary cards, tabbed sections (compte de résultat, bilan, répartition, détail par bien)
+- **API**: `GET /api/v1/bilan?year=YYYY&ownerId=ID`, `GET /api/v1/bilan/pdf?year=YYYY&ownerId=ID`, `GET /api/v1/bilan/owners`
+
 ### Dashboard Widgets
 - Stats cards: total properties, active leases, monthly revenue, occupancy rate
 - Category breakdown charts for charges
@@ -442,7 +463,7 @@ Info, Minor, Major, Critical
 ## UI/UX
 
 ### Layout
-- **Sidebar**: Navigation with section icons (dashboard, owners, properties, tenants, leases, rent, charges, documents, inventories, legal, AI, reports, settings)
+- **Sidebar**: Navigation with section icons (dashboard, owners, properties, tenants, leases, rent, IRL, charges, documents, inventories, legal, AI, reports, tax, bilan comptable, users, settings)
 - **Topbar**: App name, global search, theme toggle, user avatar with role badge, logout
 - **Responsive**: DaisyUI drawer for mobile, responsive grid for all pages
 
@@ -472,10 +493,11 @@ Info, Minor, Major, Critical
 - Idempotent — each section checks if data already exists before inserting
 - Located at `apps/server/src/services/seed.ts` (~1600 lines)
 
-### Seed Data Coverage (16+ entity types)
+### Seed Data Coverage (17+ entity types)
 | Entity | Count | Notes |
 |---|---|---|
 | Users | 3 | admin, manager, viewer |
+| User-Owner Links | 9 | admin→all, manager→2, viewer→2 |
 | Owners | 5 | 2 individuals, 2 SCI, 1 company |
 | SCI Members | 5 | Members with share distribution |
 | Properties | 5 | T2 Paris, T3 Lyon, Studio Marseille, Maison Lyon, Local commercial |
