@@ -44,7 +44,8 @@ Routes are versioned under `/api/v1/`.
 
 - No `any`, no `!` assertions, no `console.log`, no `@ts-ignore` (enforced by Biome)
 - No `as any`, no empty catch blocks, no type suppression
-- All monetary values in cents (integer) — use `toCents()`/`fromCents()` from `server/src/lib/utils.ts`
+- All monetary values stored as cents (integer) internally — use `toCents()`/`fromCents()` from `server/src/lib/utils.ts`
+- **ALWAYS express and discuss monetary values in Euros (€) in user-facing communication, explanations, and code comments.** Never mention cents/centimes when talking to the user. The internal cents representation is an implementation detail, not part of the vocabulary.
 - All timestamps as Unix epoch milliseconds (integer)
 - All IDs generated via `@paralleldrive/cuid2` (`generateId()` from `server/src/lib/utils.ts`)
 - Zod validation on every endpoint via `@hono/zod-validator`
