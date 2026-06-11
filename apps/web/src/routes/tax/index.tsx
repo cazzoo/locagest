@@ -1,10 +1,6 @@
-import {
-  TAX_REGIME_LABELS,
-  type TaxRegime,
-} from '@locagest/shared'
+import type { TaxRegime } from '@locagest/shared'
 import { useQuery } from '@tanstack/react-query'
 import {
-  AlertTriangle,
   ArrowRight,
   CheckCircle2,
   ChevronDown,
@@ -83,7 +79,7 @@ interface TaxOptimization {
   suggestions: TaxSuggestion[]
 }
 
-const CHARGE_LABELS: Record<string, string> = {
+const _CHARGE_LABELS: Record<string, string> = {
   electricity: 'Électricité',
   gas: 'Gaz',
   water: 'Eau',
@@ -178,9 +174,7 @@ export function TaxAssistantPage(): React.ReactElement {
           )}
 
           <div>
-            <h2 className="font-semibold text-lg mb-3">
-              Détail par propriétaire
-            </h2>
+            <h2 className="font-semibold text-lg mb-3">Détail par propriétaire</h2>
             <div className="space-y-3">
               {data.owners.map((owner) => (
                 <OwnerTaxCard
@@ -207,11 +201,7 @@ export function TaxAssistantPage(): React.ReactElement {
   )
 }
 
-function TaxSummaryCards({
-  totals,
-}: {
-  totals: TaxOptimization['totals']
-}): React.ReactElement {
+function TaxSummaryCards({ totals }: { totals: TaxOptimization['totals'] }): React.ReactElement {
   const cards = [
     {
       label: 'Revenus fonciers bruts',
@@ -266,7 +256,11 @@ function SuggestionCard({ suggestion }: { suggestion: TaxSuggestion }): React.Re
         <div className="flex items-center gap-2">
           <span className="font-medium text-sm">{suggestion.message}</span>
           <span className={`badge badge-xs ${PRIORITY_BADGE[suggestion.priority]}`}>
-            {suggestion.priority === 'high' ? 'Prioritaire' : suggestion.priority === 'medium' ? 'Suggestion' : 'Info'}
+            {suggestion.priority === 'high'
+              ? 'Prioritaire'
+              : suggestion.priority === 'medium'
+                ? 'Suggestion'
+                : 'Info'}
           </span>
         </div>
         <p className="text-xs text-base-content/70 mt-1">{suggestion.details}</p>
@@ -299,7 +293,9 @@ function OwnerTaxCard({
           onClick={onToggle}
           role="button"
           tabIndex={0}
-          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onToggle() }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') onToggle()
+          }}
         >
           <div className="flex items-center gap-3">
             <div>
@@ -352,7 +348,9 @@ function OwnerTaxCard({
               {owner.regime === 'micro_foncier' && (
                 <div>
                   <p className="text-xs text-base-content/60">Si réel</p>
-                  <p className="font-semibold">{formatCurrency(owner.grossRentalIncome - owner.deductibleCharges)}</p>
+                  <p className="font-semibold">
+                    {formatCurrency(owner.grossRentalIncome - owner.deductibleCharges)}
+                  </p>
                 </div>
               )}
               {owner.regime === 'reel' && owner.grossRentalIncome < 1500_00 && (
@@ -402,7 +400,9 @@ function OwnerTaxCard({
                           </td>
                           <td className="text-right">{formatCurrency(prop.grossRent)}</td>
                           <td className="text-right">{formatCurrency(prop.deductibleCharges)}</td>
-                          <td className="text-right font-semibold">{formatCurrency(prop.netTaxable)}</td>
+                          <td className="text-right font-semibold">
+                            {formatCurrency(prop.netTaxable)}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -432,7 +432,9 @@ function OwnerTaxCard({
                           <td className="text-right">{m.ownershipPct}%</td>
                           <td className="text-right">{formatCurrency(m.shareIncome)}</td>
                           <td className="text-right">{formatCurrency(m.shareCharges)}</td>
-                          <td className="text-right font-semibold">{formatCurrency(m.shareNetTaxable)}</td>
+                          <td className="text-right font-semibold">
+                            {formatCurrency(m.shareNetTaxable)}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
