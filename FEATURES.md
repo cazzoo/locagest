@@ -494,6 +494,30 @@ Info, Minor, Major, Critical
 
 ---
 
+## Lease Document Generation
+
+### Auto-Generated Lease Contracts
+- One-click contract PDF generation from lease detail page (Actions tab)
+- Assembles landlord (owner), tenant, property, and lease data automatically
+- Clause library with 9+ mandatory articles:
+  - Article 1: Parties (bailleur + locataire details)
+  - Article 2: Objet du contrat (property description with DPE, surface, cadastral ref)
+  - Article 3: Durée (type-specific: 3yr residential, 9yr commercial, 10mo mobility)
+  - Article 4: Loyer et charges (rent, provisions, payment day, IRL indexation)
+  - Article 5: Dépôt de garantie (amount, restitution rules)
+  - Article 6: Usage des lieux
+  - Article 7: État des lieux
+  - Article 8: Charges et réparations
+  - Article 9: Assurance
+  - Article 10: Mandataire (if third-party managed)
+  - Clauses particulières (custom notes from lease)
+  - Signature blocks for landlord and tenant
+- Supports all lease types: residential, commercial, seasonal, mobility
+- API: `GET /leases/:id/contract/pdf`, `POST /leases/:id/generate-contract`
+- PDF stored in `data/pdfs/`, generated on-demand
+
+---
+
 ## Charge Régularisation
 
 ### Annual Charge Settlement

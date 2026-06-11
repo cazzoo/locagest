@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import type { Inventory, InventoryItem, InventoryRoom } from '@locagest/shared'
 import PDFDocument from 'pdfkit'
 import type { BilanComptable } from './bilan.ts'
+import type { LeaseContractData } from './lease-contract.ts'
 import type { QuittanceData } from './quittance.ts'
 
 type RoomWithItems = InventoryRoom & { items: InventoryItem[] }
@@ -709,6 +710,263 @@ export async function generateQuittancePdf(data: QuittanceData): Promise<Buffer>
     doc.text(`Document généré par LocaGest le ${new Date().toLocaleDateString('fr-FR')}`, {
       align: 'center',
     })
+
+    doc.end()
+  })
+}
+
+const LEASE_TYPE_CLAUSE_TITLES: Record<string, string> = {
+  residential: 'CONTRAT DE LOCATION NUE',
+  commercial: 'CONTRAT DE BAIL COMMERCIAL',
+  seasonal: 'CONTRAT DE LOCATION SAISONNIÈRE',
+  mobility: 'CONTRAT DE BAIL MOBILITÉ',
+}
+
+const PROPERTY_TYPE_LABELS: Record<string, string> = {
+  apartment: 'Appartement',
+  house: 'Maison',
+  garage: 'Garage',
+  parking: 'Parking',
+  commercial: 'Local commercial',
+}
+
+const OWNER_TYPE_LABELS: Record<string, string> = {
+  individual: 'Particulier',
+  sci: 'SCI',
+  indivision: 'Indivision',
+  company: 'Société',
+}
+
+export async function generateLeaseContractPdf(data: LeaseContractData): Promise<string> {
+  await mkdir(PDF_DIR, { recursive: true })
+  const fileName = `lease-contract-${data.leaseRef ?? Date.now()}.pdf`
+  const filePath = resolve(PDF_DIR, fileName)
+
+  return new Promise((resolvePromise, reject) => {
+    const doc = new PDFDocument({
+      size: 'A4',
+      margins: { top: 50, bottom: 60, left: 50, right: 50 },
+    })
+    const chunks: Buffer[] = []
+
+    doc.on('data', (chunk: Buffer) => chunks.push(chunk))
+    doc.on('end', async () => {
+      const buffer = Buffer.concat(chunks)
+      await writeFile(filePath, buffer)
+      resolvePromise(fileName)
+    })
+    doc.on('error', reject)
+
+    const fmtDate = (d: Date): string => d.toLocaleDateString('fr-FR')
+    const fmtEuros = (cents: number): string =>
+      `${(cents / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2 })} €`
+
+    const ensureSpace = (needed: number) => {
+      if (doc.y > 750 - needed) doc.addPage()
+    }
+
+    const sectionTitle = (text: string) => {
+      ensureSpace(40)
+      doc.moveDown(0.5)
+      doc
+        .moveTo(50, doc.y)
+        .lineTo(doc.page.width - 50, doc.y)
+        .stroke()
+      doc.moveDown(0.3)
+      doc.fontSize(11).font('Helvetica-Bold').text(text.toUpperCase())
+      doc.moveDown(0.3)
+      doc.font('Helvetica').fontSize(9)
+    }
+
+    const labelValue = (label: string, value: string | null | undefined) => {
+      if (value == null) return
+      doc.fontSize(9).font('Helvetica-Bold').text(`${label} : `, { continued: true })
+      doc.font('Helvetica').text(value)
+    }
+
+    doc
+      .fontSize(16)
+      .font('Helvetica-Bold')
+      .text(LEASE_TYPE_CLAUSE_TITLES[data.leaseType] ?? 'CONTRAT DE LOCATION', {
+        align: 'center',
+      })
+    doc.moveDown(0.3)
+    if (data.leaseRef) {
+      doc.fontSize(10).font('Helvetica').text(`Référence : ${data.leaseRef}`, { align: 'center' })
+    }
+    doc.moveDown(1)
+
+    sectionTitle('Article 1 — Parties')
+
+    doc.font('Helvetica-Bold').fontSize(9).text('Le Bailleur :')
+    doc.font('Helvetica').fontSize(9)
+    doc.text(`  ${data.landlord.name}`)
+    if (data.landlord.address) doc.text(`  ${data.landlord.address}`)
+    labelValue('  Forme juridique', OWNER_TYPE_LABELS[data.landlord.type] ?? data.landlord.type)
+    if (data.landlord.siret) doc.text(`  SIRET : ${data.landlord.siret}`)
+    if (data.landlord.capitalSocial) {
+      doc.text(`  Capital social : ${fmtEuros(data.landlord.capitalSocial)}`)
+    }
+    if (data.landlord.email) doc.text(`  Email : ${data.landlord.email}`)
+    if (data.landlord.phone) doc.text(`  Tél : ${data.landlord.phone}`)
+
+    doc.moveDown(0.5)
+    doc.font('Helvetica-Bold').text('Le Locataire :')
+    doc.font('Helvetica')
+    doc.text(`  ${data.tenant.firstName} ${data.tenant.lastName}`)
+    if (data.tenant.address) doc.text(`  ${data.tenant.address}`)
+    if (data.tenant.email) doc.text(`  Email : ${data.tenant.email}`)
+    if (data.tenant.phone) doc.text(`  Tél : ${data.tenant.phone}`)
+    if (data.tenant.birthDate) doc.text(`  Né(e) le : ${fmtDate(data.tenant.birthDate)}`)
+    if (data.tenant.nationality) doc.text(`  Nationalité : ${data.tenant.nationality}`)
+
+    sectionTitle('Article 2 — Objet du contrat')
+
+    doc.fontSize(9).font('Helvetica')
+    doc.text(
+      'Le bailleur donne en location au locataire, qui accepte, le logement désigné ci-après :',
+    )
+    doc.moveDown(0.3)
+    labelValue('Adresse', data.property.address)
+    if (data.property.addressComplement) labelValue('Complément', data.property.addressComplement)
+    labelValue('Ville', `${data.property.postalCode} ${data.property.city}`)
+    labelValue('Type', PROPERTY_TYPE_LABELS[data.property.type] ?? data.property.type)
+    if (data.property.surfaceM2) labelValue('Surface', `${data.property.surfaceM2} m²`)
+    if (data.property.rooms) labelValue('Pièces', `${data.property.rooms}`)
+    if (data.property.bedrooms) labelValue('Chambres', `${data.property.bedrooms}`)
+    if (data.property.floor) labelValue('Étage', `${data.property.floor}`)
+    if (data.property.dpeClass) labelValue('Classe DPE', data.property.dpeClass)
+    if (data.property.cadastralReference) {
+      labelValue('Référence cadastrale', data.property.cadastralReference)
+    }
+
+    sectionTitle('Article 3 — Durée')
+
+    doc.fontSize(9).font('Helvetica')
+    doc.text(`Date de prise d'effet : ${fmtDate(data.startDate)}`)
+
+    if (data.endDate) {
+      doc.text(`Date de fin : ${fmtDate(data.endDate)}`)
+    }
+
+    doc.moveDown(0.3)
+    if (data.leaseType === 'residential') {
+      doc.text(
+        'Conformément à la loi du 6 juillet 1989, la durée du bail est de 3 ans minimum lorsque le bailleur est une personne physique, et de 6 ans lorsque le bailleur est une personne morale.',
+      )
+    } else if (data.leaseType === 'mobility') {
+      doc.text(
+        'Le bail mobilité est conclu pour une durée maximale de 10 mois, non renouvelable. Il est soumis aux dispositions de la loi Élan du 23 novembre 2018.',
+      )
+    } else if (data.leaseType === 'commercial') {
+      doc.text(
+        'Le bail commercial est conclu pour une durée de 9 ans conformément au statut des baux commerciaux (décret du 30 septembre 1953).',
+      )
+    }
+
+    sectionTitle('Article 4 — Loyer et charges')
+
+    doc.fontSize(9).font('Helvetica')
+    doc.text(`Loyer mensuel hors charges : ${fmtEuros(data.rentAmount)}`)
+    doc.text(`Provision pour charges : ${fmtEuros(data.chargesAmount)}`)
+    doc.text(`Loyer charges comprises : ${fmtEuros(data.rentAmount + data.chargesAmount)}`)
+    doc.text(`Échéance de paiement : le ${data.paymentDay} de chaque mois`)
+
+    doc.moveDown(0.3)
+    doc.text(
+      "Le loyer est payable d'avance. En cas de retard de paiement, une indemnité forfaitaire de recouvrement sera due conformément à l'article 4 de la loi du 6 juillet 1989.",
+    )
+
+    if (data.indexationType === 'irl') {
+      doc.moveDown(0.3)
+      doc.text(
+        "Le loyer sera révisé chaque année à la date anniversaire du bail, en fonction de l'Indice de Référence des Loyers (IRL) publié par l'INSEE.",
+      )
+    }
+
+    sectionTitle('Article 5 — Dépôt de garantie')
+
+    doc.fontSize(9).font('Helvetica')
+    if (data.depositAmount != null && data.depositAmount > 0) {
+      doc.text(`Montant du dépôt de garantie : ${fmtEuros(data.depositAmount)}`)
+      doc.moveDown(0.3)
+      doc.text(
+        "Le dépôt de garantie est versé à la signature du bail. Il sera restitué dans un délai d'un mois (ou deux mois en cas de constatation de dégradations) à compter de la restitution des clés.",
+      )
+    } else {
+      doc.text("Aucun dépôt de garantie n'est prévu.")
+    }
+
+    sectionTitle('Article 6 — Usage des lieux')
+
+    doc.fontSize(9).font('Helvetica')
+    doc.text(
+      "Les locaux sont loués à usage d'habitation et à titre de résidence principale du locataire. Ce dernier s'engage à les occuper personnellement et à ne pas sous-louer sans l'accord écrit du bailleur.",
+    )
+
+    sectionTitle('Article 7 — État des lieux')
+
+    doc.fontSize(9).font('Helvetica')
+    doc.text(
+      "Un état des lieux d'entrée sera établi contradictoirement entre les parties à la remise des clés. Un état des lieux de sortie sera établi lors de la restitution des clés.",
+    )
+
+    sectionTitle('Article 8 — Charges et réparations')
+
+    doc.fontSize(9).font('Helvetica')
+    doc.text(
+      'Les charges locatives sont récupérées par le bailleur sous forme de provisions mensuelles, avec régularisation annuelle. Le locataire est tenu aux réparations locatives prévues par la loi (décret du 26 août 1987).',
+    )
+
+    sectionTitle('Article 9 — Assurance')
+
+    doc.fontSize(9).font('Helvetica')
+    doc.text(
+      'Le locataire est tenu de souscrire une assurance couvrant les risques locatifs. Il devra en justifier auprès du bailleur lors de la remise des clés, puis chaque année à la demande du bailleur.',
+    )
+
+    if (data.managedByThirdParty && data.thirdPartyManagerName) {
+      sectionTitle('Article 10 — Mandataire')
+
+      doc.fontSize(9).font('Helvetica')
+      doc.text(`La gestion du présent bail est confiée à : ${data.thirdPartyManagerName}`)
+      if (data.thirdPartyManagerFeesPct) {
+        doc.text(`Frais de gestion : ${data.thirdPartyManagerFeesPct} % du loyer hors charges`)
+      }
+    }
+
+    if (data.notes) {
+      sectionTitle('Clauses particulières')
+      doc.fontSize(9).font('Helvetica').text(data.notes)
+    }
+
+    ensureSpace(120)
+    sectionTitle('Signatures')
+
+    doc.moveDown(1)
+    doc.fontSize(9).font('Helvetica')
+    doc.text(`Fait à _________________, le ${fmtDate(new Date())}`)
+    doc.moveDown(1.5)
+
+    doc.text('Le Bailleur', 50, doc.y)
+    doc.moveDown(2)
+    doc.text('_________________________', 50, doc.y)
+    doc.moveDown(0.3)
+    doc.text(data.landlord.name, 50, doc.y)
+
+    doc.moveDown(1.5)
+    doc.text('Le Locataire', 50, doc.y)
+    doc.moveDown(2)
+    doc.text('_________________________', 50, doc.y)
+    doc.moveDown(0.3)
+    doc.text(`${data.tenant.firstName} ${data.tenant.lastName}`, 50, doc.y)
+
+    doc.moveDown(2)
+    doc.fontSize(7).font('Helvetica-Oblique')
+    doc.text(
+      `Document généré par LocaGest le ${new Date().toLocaleDateString('fr-FR')} — ${LEASE_TYPE_CLAUSE_TITLES[data.leaseType] ?? 'Contrat de location'}`,
+      { align: 'center' },
+    )
 
     doc.end()
   })

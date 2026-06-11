@@ -3,7 +3,9 @@ import { leaseCreateSchema, leaseUpdateSchema } from '@locagest/shared'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { requireAuth } from '../middleware/auth.ts'
+import * as leaseContractService from '../services/lease-contract.ts'
 import * as leaseService from '../services/leases.ts'
+import { generateLeaseContractPdf } from '../services/pdf-generator.ts'
 
 const leaseActionSchema = z.object({
   reason: z.string().min(1, 'La raison est requise'),
@@ -143,6 +145,36 @@ leaseRoutes.post(
     }
   },
 )
+
+leaseRoutes.get('/:id/contract/pdf', requireAuth, async (c) => {
+  const id = c.req.param('id')
+  const data = await leaseContractService.getLeaseContractData(id)
+  if (!data) {
+    return c.json({ ok: false, error: { code: 'NOT_FOUND', message: 'Bail introuvable' } }, 404)
+  }
+  const fileName = await generateLeaseContractPdf(data)
+  const { readFileSync } = await import('node:fs')
+  const { resolve } = await import('node:path')
+  const pdfPath = resolve(process.cwd(), 'data', 'pdfs', fileName)
+  const pdfBuffer = readFileSync(pdfPath)
+
+  c.header('Content-Type', 'application/pdf')
+  c.header('Content-Disposition', `attachment; filename="contrat-${data.leaseRef ?? id}.pdf"`)
+  return c.body(pdfBuffer)
+})
+
+leaseRoutes.post('/:id/generate-contract', requireAuth, async (c) => {
+  const id = c.req.param('id')
+  const data = await leaseContractService.getLeaseContractData(id)
+  if (!data) {
+    return c.json({ ok: false, error: { code: 'NOT_FOUND', message: 'Bail introuvable' } }, 404)
+  }
+  const fileName = await generateLeaseContractPdf(data)
+  return c.json({
+    ok: true,
+    data: { fileName, leaseRef: data.leaseRef, leaseId: id },
+  })
+})
 
 leaseRoutes.delete('/:id', requireAuth, async (c) => {
   const id = c.req.param('id')

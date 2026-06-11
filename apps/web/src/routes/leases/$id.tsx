@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   Banknote,
   CheckCircle2,
+  FileText,
   PiggyBank,
   RefreshCw,
   Trash2,
@@ -577,6 +578,17 @@ function LeaseActionsTab({ lease }: { lease: Lease }): React.ReactElement {
                 Renouveler
               </button>
             )}
+
+            <button
+              type="button"
+              className="btn btn-outline gap-2"
+              onClick={() => {
+                window.open(`/api/v1/leases/${lease.id}/contract/pdf`, '_blank')
+              }}
+            >
+              <FileText className="w-4 h-4" />
+              Générer le contrat
+            </button>
           </div>
         </div>
       </div>

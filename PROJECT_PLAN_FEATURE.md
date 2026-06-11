@@ -9,7 +9,6 @@
 _(none remaining)_
 
 ### Medium Priority
-- **Lease Document Generation** — Auto-generate lease contracts from property + tenant data, clause library, PDF output with signatures
 - **E2E Test Suite** — Cypress/Playwright tests covering critical user flows: auth, CRUD for all entities, document upload, inventory wizard, report generation
 - **Multi-tenant Email** — Send emails directly to tenants (rent reminders, document requests, lease notices) with templates
 
@@ -32,6 +31,7 @@ _(none remaining)_
 - **Quittance de Loyer** — One-click rent receipt PDF generation per paid payment, legal format with landlord/tenant/property/payment details, download from rent page, monthly listing API
 - **Charge Régularisation** — Annual charge settlement per lease, compare monthly provisions vs actual charges, detail table with category labels, PDF generation with legal wording, regularisable lease listing, `/regularisation` page
 - **Dashboard Calendar View** — Monthly calendar on home page showing lease starts/ends, rent due dates, document expiries. Color-coded event types, month navigation, today highlight
+- **Lease Document Generation** — Auto-generate lease contracts from property + tenant + owner data, 9+ mandatory articles (parties, property, duration, rent, deposit, insurance, etc.), type-specific clauses (residential/commercial/mobility), signature blocks, PDF download from lease detail page
 - **Owner Management** — Full CRUD for individuals, SCI, companies, indivision with nested SCI member management
 - **Property Management** — Full CRUD with detailed fields, DPE diagnostics, multi-owner support with ownership repartition visualization, third-party manager tracking
 - **Tenant Management** — Full CRUD with financial info, guarantor tracking, document linking
