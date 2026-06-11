@@ -173,16 +173,16 @@ export async function createProperty(input: {
   })
 
   if (input.owners?.length) {
-    for (const owner of input.owners) {
-      await db.insert(propertyOwners).values({
+    await db.insert(propertyOwners).values(
+      input.owners.map((owner) => ({
         propertyId: id,
         ownerId: owner.ownerId,
         ownershipPct: owner.ownershipPct,
         isPrimary: owner.isPrimary ?? false,
         acquisitionDate: null,
         purchasePrice: null,
-      })
-    }
+      })),
+    )
   }
 
   return getProperty(id)
@@ -229,15 +229,17 @@ export async function updateProperty(
 
   if (ownersInput) {
     await db.delete(propertyOwners).where(eq(propertyOwners.propertyId, id))
-    for (const owner of ownersInput) {
-      await db.insert(propertyOwners).values({
-        propertyId: id,
-        ownerId: owner.ownerId,
-        ownershipPct: owner.ownershipPct,
-        isPrimary: owner.isPrimary ?? false,
-        acquisitionDate: null,
-        purchasePrice: null,
-      })
+    if (ownersInput.length > 0) {
+      await db.insert(propertyOwners).values(
+        ownersInput.map((owner) => ({
+          propertyId: id,
+          ownerId: owner.ownerId,
+          ownershipPct: owner.ownershipPct,
+          isPrimary: owner.isPrimary ?? false,
+          acquisitionDate: null,
+          purchasePrice: null,
+        })),
+      )
     }
   }
 

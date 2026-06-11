@@ -55,16 +55,16 @@ export async function createOwner(input: {
   })
 
   if ((input.type === 'sci' || input.type === 'indivision') && input.members?.length) {
-    for (const member of input.members) {
-      await db.insert(sciMembers).values({
+    await db.insert(sciMembers).values(
+      input.members.map((member) => ({
         id: generateId(),
         sciId: id,
         memberName: member.memberName,
         memberType: member.memberType as 'associe' | 'gerant',
         partsSociales: member.partsSociales ?? null,
         ownershipPct: member.ownershipPct ?? null,
-      })
-    }
+      })),
+    )
   }
 
   return getOwner(id)
@@ -106,15 +106,17 @@ export async function updateOwner(
 
   if (input.members) {
     await db.delete(sciMembers).where(eq(sciMembers.sciId, id))
-    for (const member of input.members) {
-      await db.insert(sciMembers).values({
-        id: generateId(),
-        sciId: id,
-        memberName: member.memberName,
-        memberType: member.memberType as 'associe' | 'gerant',
-        partsSociales: member.partsSociales ?? null,
-        ownershipPct: member.ownershipPct ?? null,
-      })
+    if (input.members.length > 0) {
+      await db.insert(sciMembers).values(
+        input.members.map((member) => ({
+          id: generateId(),
+          sciId: id,
+          memberName: member.memberName,
+          memberType: member.memberType as 'associe' | 'gerant',
+          partsSociales: member.partsSociales ?? null,
+          ownershipPct: member.ownershipPct ?? null,
+        })),
+      )
     }
   }
 

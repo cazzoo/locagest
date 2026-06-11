@@ -10,7 +10,50 @@ import {
 } from '@locagest/db/schema'
 import { and, desc, eq, gt, lt } from 'drizzle-orm'
 import nodemailer from 'nodemailer'
+import { z } from 'zod'
 import { generateId } from '../lib/utils.ts'
+
+// ─── CONFIG VALIDATION SCHEMAS ────────────────────────────────
+
+const ntfyConfigSchema = z.object({
+  url: z.string().min(1, 'URL requise'),
+  topic: z.string().min(1, 'Topic requis'),
+  token: z.string().optional(),
+  priority: z.string().optional(),
+})
+
+const gotifyConfigSchema = z.object({
+  url: z.string().min(1, 'URL requise'),
+  token: z.string().min(1, 'Token requis'),
+  priority: z.number().optional(),
+})
+
+const emailConfigSchema = z.object({
+  host: z.string().min(1, 'Hôte SMTP requis'),
+  port: z.number().int().optional(),
+  secure: z.boolean().optional(),
+  user: z.string().min(1, 'Utilisateur SMTP requis'),
+  pass: z.string().min(1, 'Mot de passe SMTP requis'),
+  from: z.string().min(1, 'Adresse expéditeur requise'),
+})
+
+const webhookConfigSchema = z.object({
+  url: z.string().min(1, 'URL requise'),
+  secret: z.string().optional(),
+})
+
+const configSchemas: Record<string, z.ZodType> = {
+  ntfy: ntfyConfigSchema,
+  gotify: gotifyConfigSchema,
+  email: emailConfigSchema,
+  webhook: webhookConfigSchema,
+}
+
+function validateConfig(channel: string, raw: Record<string, unknown>): Record<string, unknown> {
+  const schema = configSchemas[channel]
+  if (!schema) return raw
+  return schema.parse(raw)
+}
 
 // ─── TYPES ─────────────────────────────────────────────────────
 
@@ -59,14 +102,9 @@ interface NotificationAdapter {
 
 const ntfyAdapter: NotificationAdapter = {
   async send(payload, channelConfig) {
-    const url = channelConfig['url'] as string
-    const topic = channelConfig['topic'] as string
-    const token = channelConfig['token'] as string | undefined
-    const priority = channelConfig['priority'] as string | undefined
-
-    if (!url || !topic) {
-      return { success: false, error: 'URL et topic requis pour ntfy' }
-    }
+    const cfg = ntfyConfigSchema.safeParse(channelConfig)
+    if (!cfg.success) return { success: false, error: 'Configuration ntfy invalide' }
+    const { url, topic, token, priority } = cfg.data
 
     try {
       const headers: Record<string, string> = {
@@ -97,13 +135,9 @@ const ntfyAdapter: NotificationAdapter = {
 
 const gotifyAdapter: NotificationAdapter = {
   async send(payload, channelConfig) {
-    const url = channelConfig['url'] as string
-    const token = channelConfig['token'] as string
-    const priority = channelConfig['priority'] as number | undefined
-
-    if (!url || !token) {
-      return { success: false, error: 'URL et token requis pour Gotify' }
-    }
+    const cfg = gotifyConfigSchema.safeParse(channelConfig)
+    if (!cfg.success) return { success: false, error: 'Configuration Gotify invalide' }
+    const { url, token, priority } = cfg.data
 
     try {
       const res = await fetch(`${url}/message`, {
@@ -133,16 +167,9 @@ const gotifyAdapter: NotificationAdapter = {
 
 const emailAdapter: NotificationAdapter = {
   async send(payload, channelConfig) {
-    const host = channelConfig['host'] as string
-    const port = channelConfig['port'] as number
-    const secure = channelConfig['secure'] as boolean
-    const user = channelConfig['user'] as string
-    const pass = channelConfig['pass'] as string
-    const fromEmail = channelConfig['from'] as string
-
-    if (!host || !user || !pass || !fromEmail) {
-      return { success: false, error: 'Configuration SMTP incomplète' }
-    }
+    const cfg = emailConfigSchema.safeParse(channelConfig)
+    if (!cfg.success) return { success: false, error: 'Configuration SMTP invalide' }
+    const { host, port, secure, user, pass, from: fromEmail } = cfg.data
 
     try {
       const transporter = nodemailer.createTransport({
@@ -171,12 +198,9 @@ const emailAdapter: NotificationAdapter = {
 
 const webhookAdapter: NotificationAdapter = {
   async send(payload, channelConfig) {
-    const url = channelConfig['url'] as string
-    const secret = channelConfig['secret'] as string | undefined
-
-    if (!url) {
-      return { success: false, error: 'URL requise pour webhook' }
-    }
+    const cfg = webhookConfigSchema.safeParse(channelConfig)
+    if (!cfg.success) return { success: false, error: 'Configuration webhook invalide' }
+    const { url, secret } = cfg.data
 
     try {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' }
@@ -260,7 +284,7 @@ export async function listConfigs(): Promise<NotificationChannelConfig[]> {
     id: row.id,
     channel: row.channel as NotificationChannel,
     enabled: row.enabled,
-    config: JSON.parse(row.config) as Record<string, unknown>,
+    config: validateConfig(row.channel, JSON.parse(row.config) as Record<string, unknown>),
   }))
 }
 
@@ -276,7 +300,7 @@ export async function getConfig(id: string): Promise<NotificationChannelConfig |
     id: row.id,
     channel: row.channel as NotificationChannel,
     enabled: row.enabled,
-    config: JSON.parse(row.config) as Record<string, unknown>,
+    config: validateConfig(row.channel, JSON.parse(row.config) as Record<string, unknown>),
   }
 }
 
