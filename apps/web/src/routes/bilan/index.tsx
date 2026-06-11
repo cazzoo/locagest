@@ -10,7 +10,7 @@ import {
   Users,
 } from 'lucide-react'
 import { useState } from 'react'
-import { api } from '../../lib/api-client.ts'
+import { API_BASE, api } from '../../lib/api-client.ts'
 import { formatCurrency } from '../../lib/format.ts'
 import { unwrap } from '../../lib/unwrap.ts'
 
@@ -109,8 +109,7 @@ export function BilanPage(): React.ReactElement {
 
   const handleDownloadPdf = async () => {
     if (!resolvedOwnerId) return
-    // biome-ignore lint/complexity/useLiteralKeys: tsc noPropertyAccessFromIndexSignature requires bracket access
-    const baseUrl = import.meta.env['VITE_API_URL'] ?? ''
+    const baseUrl = API_BASE
     const resp = await fetch(
       `${baseUrl}/api/v1/bilan/pdf?year=${year}&ownerId=${resolvedOwnerId}`,
       { credentials: 'include' },

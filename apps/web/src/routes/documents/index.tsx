@@ -33,12 +33,9 @@ import { useMemo, useRef, useState } from 'react'
 import { type SubmitHandler, useForm } from 'react-hook-form'
 import { Link } from 'react-router'
 import { z } from 'zod'
-import { api } from '../../lib/api-client.ts'
+import { API_BASE, api } from '../../lib/api-client.ts'
 import { formatDate } from '../../lib/format.ts'
 import { unwrap } from '../../lib/unwrap.ts'
-
-// biome-ignore lint/complexity/useLiteralKeys: tsc noPropertyAccessFromIndexSignature requires bracket access
-const API_BASE = import.meta.env['VITE_API_URL'] ?? ''
 
 const ENTITY_TYPES = ['tenant', 'property', 'lease', 'owner'] as const
 type EntityType = (typeof ENTITY_TYPES)[number]
@@ -1403,7 +1400,7 @@ function buildExtractedResources(
   tenantMap: Map<string, Tenant>,
 ): ExtractedResource[] {
   const resources: ExtractedResource[] = []
-  const data = parsed['extracted_data'] as Record<string, unknown> | undefined
+  const data = parsed.extracted_data as Record<string, unknown> | undefined
 
   resources.push({
     type: 'document',
@@ -1422,8 +1419,8 @@ function buildExtractedResources(
     icon: <FileText className="w-5 h-5" />,
   })
 
-  const address = data?.['address'] as string | undefined
-  const propHint = data?.['property_name_hint'] as string | undefined
+  const address = data?.address as string | undefined
+  const propHint = data?.property_name_hint as string | undefined
   const propMatch = matchProperty(propHint, address, properties)
   resources.push({
     type: 'property',
@@ -1434,7 +1431,7 @@ function buildExtractedResources(
     icon: <Building2 className="w-5 h-5" />,
   })
 
-  const ownerHint = data?.['owner_name_hint'] as string | undefined
+  const ownerHint = data?.owner_name_hint as string | undefined
   const ownerMatch = matchOwner(ownerHint, owners)
   resources.push({
     type: 'owner',
@@ -1445,7 +1442,7 @@ function buildExtractedResources(
     icon: <User className="w-5 h-5" />,
   })
 
-  const tenantHint = data?.['tenant_name_hint'] as string | undefined
+  const tenantHint = data?.tenant_name_hint as string | undefined
   const tenantMatch = matchTenant(tenantHint, tenants)
   resources.push({
     type: 'tenant',
@@ -1475,9 +1472,7 @@ function buildExtractedResources(
     icon: <FileText className="w-5 h-5" />,
   })
 
-  const amounts = data?.['amounts'] as
-    | Array<{ description: string; value_cents: number }>
-    | undefined
+  const amounts = data?.amounts as Array<{ description: string; value_cents: number }> | undefined
   if (amounts && amounts.length > 0) {
     const amountStr = amounts
       .map((a) => `${a.description} : ${(a.value_cents / 100).toFixed(2)} €`)
@@ -1492,7 +1487,7 @@ function buildExtractedResources(
     })
   }
 
-  const dates = data?.['dates'] as string[] | undefined
+  const dates = data?.dates as string[] | undefined
   if (dates && dates.length > 0) {
     resources.push({
       type: 'date',
@@ -1540,8 +1535,8 @@ function matchLease(
   suggestedType: string | null,
   tenantId: string | null,
   leases: Lease[],
-  propertyMap: Map<string, Property>,
-  tenantMap: Map<string, Tenant>,
+  _propertyMap: Map<string, Property>,
+  _tenantMap: Map<string, Tenant>,
 ): Lease | null {
   // If AI directly matched a lease
   if (suggestedType === 'lease' && suggestedId) {
@@ -1599,8 +1594,8 @@ function CreateOwnerForm({
   parsed: Record<string, unknown>
   onCreated: (id: string) => void
 }): React.ReactElement {
-  const data = parsed['extracted_data'] as Record<string, unknown> | undefined
-  const nameHint = data?.['owner_name_hint'] as string | undefined
+  const data = parsed.extracted_data as Record<string, unknown> | undefined
+  const nameHint = data?.owner_name_hint as string | undefined
 
   const {
     register,
@@ -1662,9 +1657,9 @@ function CreatePropertyForm({
   parsed: Record<string, unknown>
   onCreated: (id: string) => void
 }): React.ReactElement {
-  const data = parsed['extracted_data'] as Record<string, unknown> | undefined
-  const propHint = data?.['property_name_hint'] as string | undefined
-  const rawAddress = data?.['address'] as string | undefined
+  const data = parsed.extracted_data as Record<string, unknown> | undefined
+  const propHint = data?.property_name_hint as string | undefined
+  const rawAddress = data?.address as string | undefined
   const { street, postalCode, city } = parseFrenchAddress(rawAddress)
 
   const {
@@ -1762,8 +1757,8 @@ function CreateTenantForm({
   parsed: Record<string, unknown>
   onCreated: (id: string) => void
 }): React.ReactElement {
-  const data = parsed['extracted_data'] as Record<string, unknown> | undefined
-  const tenantHint = data?.['tenant_name_hint'] as string | undefined
+  const data = parsed.extracted_data as Record<string, unknown> | undefined
+  const tenantHint = data?.tenant_name_hint as string | undefined
   const { firstName, lastName } = splitNameHint(tenantHint)
 
   const {
@@ -1843,15 +1838,13 @@ function CreateLeaseForm({
   tenantId: string
   onCreated: (id: string) => void
 }): React.ReactElement {
-  const data = parsed['extracted_data'] as Record<string, unknown> | undefined
-  const amounts = data?.['amounts'] as
-    | Array<{ description: string; value_cents: number }>
-    | undefined
+  const data = parsed.extracted_data as Record<string, unknown> | undefined
+  const amounts = data?.amounts as Array<{ description: string; value_cents: number }> | undefined
   const rentAmount = amounts?.find(
     (a) =>
       a.description.toLowerCase().includes('loyer') || a.description.toLowerCase().includes('rent'),
   )
-  const dates = data?.['dates'] as string[] | undefined
+  const dates = data?.dates as string[] | undefined
   const startDateHint = dates?.[0]
 
   const {
@@ -2030,8 +2023,8 @@ function ImportConfirmPanel({
     return entityOverrides[type] ?? null
   }
 
-  const confidence = parsed['confidence'] as number | undefined
-  const keyObservations = parsed['key_observations'] as string[] | undefined
+  const confidence = parsed.confidence as number | undefined
+  const keyObservations = parsed.key_observations as string[] | undefined
 
   const getOptions = (type: string): EntityOption[] =>
     getEntityOptions(
@@ -2056,15 +2049,7 @@ function ImportConfirmPanel({
       return { type: job.suggestedEntityType, id: job.suggestedEntityId }
     }
     return null
-  }, [
-    approved,
-    mode,
-    entityOverrides,
-    newEntityIds,
-    resources,
-    job.suggestedEntityType,
-    job.suggestedEntityId,
-  ])
+  }, [approved, resources, job.suggestedEntityType, job.suggestedEntityId, resolveEntityId])
 
   const resolvedPropertyId = resolveEntityId('property')
   const resolvedTenantId = resolveEntityId('tenant')

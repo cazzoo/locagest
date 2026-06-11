@@ -2,6 +2,8 @@
 // biome-ignore lint/complexity/useLiteralKeys: tsc noPropertyAccessFromIndexSignature requires bracket access
 const API_BASE = import.meta.env['VITE_API_URL'] ?? ''
 
+export { API_BASE }
+
 type ApiResult<T> =
   | { ok: true; data: T }
   | {

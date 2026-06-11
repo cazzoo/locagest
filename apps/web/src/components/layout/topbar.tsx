@@ -88,7 +88,9 @@ export function Topbar(): React.ReactElement {
           setSearchOpen(true)
         }
       })
-      .catch(() => {})
+      .catch((err: unknown) => {
+        console.error('Search failed:', err)
+      })
   }, [])
 
   useEffect(() => {

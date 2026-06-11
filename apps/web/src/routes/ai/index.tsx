@@ -1,7 +1,6 @@
 import {
   type AiConversation,
   type AiMessage,
-  type AiPendingAction,
   estimateCost,
   LETTER_TYPE_LABELS,
   LETTER_TYPES,
@@ -27,7 +26,7 @@ import { useEffect, useRef, useState } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { z } from 'zod'
-import { api } from '../../lib/api-client.ts'
+import { API_BASE, api } from '../../lib/api-client.ts'
 import { formatDate } from '../../lib/format.ts'
 import { unwrap } from '../../lib/unwrap.ts'
 
@@ -136,7 +135,7 @@ function SuggestionPill({ text }: { text: string }): React.ReactElement {
     const created = await unwrap(api.post<AiConversation>('/api/v1/ai/conversations', {}))
     queryClient.invalidateQueries({ queryKey: ['ai-conversations'] })
 
-    const apiBase = import.meta.env['VITE_API_URL'] ?? ''
+    const apiBase = API_BASE
     await fetch(`${apiBase}/api/v1/ai/chat/stream`, {
       method: 'POST',
       credentials: 'include',
@@ -329,7 +328,9 @@ function UsageFooter(): React.ReactElement | null {
         <span className="truncate font-medium">{data.model ?? '—'}</span>
       </div>
       <div className="flex items-center justify-between mt-1 text-xs text-base-content/50">
-        <span>{formatTokenCount(data.totalTokens)} tokens · {data.messageCount} messages</span>
+        <span>
+          {formatTokenCount(data.totalTokens)} tokens · {data.messageCount} messages
+        </span>
         <span>{formatCost(data.estimatedCostUsd)}</span>
       </div>
     </div>
@@ -360,10 +361,10 @@ function ChatPanel({
   const messages = conversationQuery.data?.messages ?? []
   const conv = conversationQuery.data?.conversation ?? null
 
-  const scrollTarget = messages.length + (streamingText ? 1 : 0)
+  const _scrollTarget = messages.length + (streamingText ? 1 : 0)
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
-  }, [scrollTarget, streamingText])
+  }, [])
 
   useEffect(() => {
     if (conversationQuery.isError) onConversationDeleted()
@@ -380,7 +381,7 @@ function ChatPanel({
     abortRef.current = new AbortController()
 
     try {
-      const apiBase = import.meta.env['VITE_API_URL'] ?? ''
+      const apiBase = API_BASE
       const res = await fetch(`${apiBase}/api/v1/ai/chat/stream`, {
         method: 'POST',
         credentials: 'include',
@@ -473,7 +474,12 @@ function ChatPanel({
         </div>
       )}
 
-      <Composer value={draft} onChange={setDraft} onSubmit={() => submit()} isPending={isStreaming} />
+      <Composer
+        value={draft}
+        onChange={setDraft}
+        onSubmit={() => submit()}
+        isPending={isStreaming}
+      />
     </div>
   )
 }
@@ -553,10 +559,16 @@ function MessageBubble({ message }: { message: AiMessage }): React.ReactElement 
     <div className={`chat ${isUser ? 'chat-end' : 'chat-start'}`}>
       <div
         className={`chat-bubble max-w-none ${
-          isUser ? 'chat-bubble-primary whitespace-pre-wrap' : 'bg-base-200 text-base-content prose prose-sm'
+          isUser
+            ? 'chat-bubble-primary whitespace-pre-wrap'
+            : 'bg-base-200 text-base-content prose prose-sm'
         }`}
       >
-        {isUser ? message.content : <Markdown remarkPlugins={[remarkGfm]}>{message.content}</Markdown>}
+        {isUser ? (
+          message.content
+        ) : (
+          <Markdown remarkPlugins={[remarkGfm]}>{message.content}</Markdown>
+        )}
       </div>
       {!isUser && (model || tokens) && (
         <div className="chat-footer flex items-center gap-3 text-xs opacity-50 mt-1">
@@ -906,7 +918,7 @@ function DraftLetterModal({
     queryFn: () => unwrap(api.get<Lease[]>('/api/v1/leases')),
   })
 
-  const formRef = useRef<HTMLFormElement>(null)
+  const _formRef = useRef<HTMLFormElement>(null)
   const [formState, setFormState] = useState<{
     letterType: string
     leaseId: string

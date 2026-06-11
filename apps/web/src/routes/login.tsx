@@ -33,7 +33,9 @@ export function LoginPage(): React.ReactElement {
           setDemoUsers(data.data.users)
         }
       })
-      .catch(() => {})
+      .catch((err: unknown) => {
+        console.error('Failed to load demo users:', err)
+      })
     // biome-ignore lint/correctness/useExhaustiveDependencies: isDev is a stable constant
   }, [])
 
