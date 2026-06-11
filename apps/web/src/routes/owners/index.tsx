@@ -273,14 +273,17 @@ function CreateOwnerModal({
               {type === 'sci' && (
                 <div className="form-control">
                   <label className="label" htmlFor="owner-capital">
-                    <span className="label-text">Capital social (en centimes)</span>
+                    <span className="label-text">Capital social (€)</span>
                   </label>
                   <input
                     id="owner-capital"
                     type="number"
                     min={0}
+                    step={0.01}
                     className="input input-bordered w-full"
-                    {...register('capitalSocial', { valueAsNumber: true })}
+                    {...register('capitalSocial', {
+                      setValueAs: (v: string) => Math.round(Number.parseFloat(v) * 100) || 0,
+                    })}
                   />
                 </div>
               )}

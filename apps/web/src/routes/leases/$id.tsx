@@ -211,9 +211,9 @@ function LeaseInfoTab({ lease }: { lease: Lease }): React.ReactElement {
     type: lease.type,
     startDate: lease.startDate,
     endDate: lease.endDate,
-    rentAmount: lease.rentAmount,
-    chargesAmount: lease.chargesAmount,
-    depositAmount: lease.depositAmount ?? undefined,
+    rentAmount: lease.rentAmount / 100,
+    chargesAmount: lease.chargesAmount / 100,
+    depositAmount: lease.depositAmount != null ? lease.depositAmount / 100 : undefined,
     paymentDay: lease.paymentDay,
     indexationType: lease.indexationType ?? undefined,
     managedByThirdParty: lease.managedByThirdParty,
@@ -242,9 +242,9 @@ function LeaseInfoTab({ lease }: { lease: Lease }): React.ReactElement {
         type: updated.type,
         startDate: updated.startDate,
         endDate: updated.endDate,
-        rentAmount: updated.rentAmount,
-        chargesAmount: updated.chargesAmount,
-        depositAmount: updated.depositAmount ?? undefined,
+        rentAmount: updated.rentAmount / 100,
+        chargesAmount: updated.chargesAmount / 100,
+        depositAmount: updated.depositAmount != null ? updated.depositAmount / 100 : undefined,
         paymentDay: updated.paymentDay,
         indexationType: updated.indexationType ?? undefined,
         managedByThirdParty: updated.managedByThirdParty,
@@ -343,14 +343,17 @@ function LeaseInfoTab({ lease }: { lease: Lease }): React.ReactElement {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="form-control">
               <label className="label" htmlFor="l-rentAmount">
-                <span className="label-text">Loyer (en centimes)</span>
+                <span className="label-text">Loyer (€)</span>
               </label>
               <input
                 id="l-rentAmount"
                 type="number"
                 min={0}
+                step={0.01}
                 className="input input-bordered w-full"
-                {...register('rentAmount', { valueAsNumber: true })}
+                {...register('rentAmount', {
+                  setValueAs: (v: string) => Math.round(Number.parseFloat(v) * 100) || 0,
+                })}
               />
               <span className="label-text-alt text-base-content/60 mt-1">
                 Actuellement : {formatCurrency(lease.rentAmount)}
@@ -359,14 +362,17 @@ function LeaseInfoTab({ lease }: { lease: Lease }): React.ReactElement {
 
             <div className="form-control">
               <label className="label" htmlFor="l-chargesAmount">
-                <span className="label-text">Charges (en centimes)</span>
+                <span className="label-text">Charges (€)</span>
               </label>
               <input
                 id="l-chargesAmount"
                 type="number"
                 min={0}
+                step={0.01}
                 className="input input-bordered w-full"
-                {...register('chargesAmount', { valueAsNumber: true })}
+                {...register('chargesAmount', {
+                  setValueAs: (v: string) => Math.round(Number.parseFloat(v) * 100) || 0,
+                })}
               />
               <span className="label-text-alt text-base-content/60 mt-1">
                 Actuellement : {formatCurrency(lease.chargesAmount)}
@@ -375,16 +381,17 @@ function LeaseInfoTab({ lease }: { lease: Lease }): React.ReactElement {
 
             <div className="form-control">
               <label className="label" htmlFor="l-depositAmount">
-                <span className="label-text">Dépôt (en centimes)</span>
+                <span className="label-text">Dépôt (€)</span>
               </label>
               <input
                 id="l-depositAmount"
                 type="number"
                 min={0}
+                step={0.01}
                 className="input input-bordered w-full"
                 {...register('depositAmount', {
                   setValueAs: (v: string) =>
-                    v === '' || Number.isNaN(Number(v)) ? undefined : Number(v),
+                    v === '' || Number.isNaN(Number(v)) ? undefined : Math.round(Number(v) * 100),
                 })}
               />
               {lease.depositAmount != null && (
@@ -866,16 +873,17 @@ function RenewLeaseModal({
 
           <div className="form-control">
             <label className="label" htmlFor="renew-rent">
-              <span className="label-text">Nouveau loyer (en centimes, optionnel)</span>
+              <span className="label-text">Nouveau loyer (€, optionnel)</span>
             </label>
             <input
               id="renew-rent"
               type="number"
               min={0}
+              step={0.01}
               className="input input-bordered w-full"
               {...register('newRentAmount', {
                 setValueAs: (v: string) =>
-                  v === '' || Number.isNaN(Number(v)) ? undefined : Number(v),
+                  v === '' || Number.isNaN(Number(v)) ? undefined : Math.round(Number(v) * 100),
               })}
             />
           </div>

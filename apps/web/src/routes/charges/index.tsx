@@ -511,14 +511,17 @@ function CreateChargeModal({
 
             <div className="form-control">
               <label className="label" htmlFor="charge-amount">
-                <span className="label-text">Montant (en centimes)</span>
+                <span className="label-text">Montant (€)</span>
               </label>
               <input
                 id="charge-amount"
                 type="number"
                 min={0}
+                step={0.01}
                 className="input input-bordered w-full"
-                {...register('amount', { valueAsNumber: true })}
+                {...register('amount', {
+                  setValueAs: (v: string) => Math.round(Number.parseFloat(v) * 100) || 0,
+                })}
               />
               {errors.amount && (
                 <span className="label-text-alt text-error mt-1">{errors.amount.message}</span>
@@ -690,7 +693,7 @@ function EditChargeModal({
       leaseId: charge?.leaseId ?? undefined,
       category: charge?.category,
       description: charge?.description,
-      amount: charge?.amount,
+      amount: charge?.amount != null ? charge.amount / 100 : 0,
       date: charge?.date,
       isDeductible: charge?.isDeductible,
       isRecurring: charge?.isRecurring,
@@ -833,14 +836,17 @@ function EditChargeModal({
 
             <div className="form-control">
               <label className="label" htmlFor="edit-charge-amount">
-                <span className="label-text">Montant (en centimes)</span>
+                <span className="label-text">Montant (€)</span>
               </label>
               <input
                 id="edit-charge-amount"
                 type="number"
                 min={0}
+                step={0.01}
                 className="input input-bordered w-full"
-                {...register('amount', { valueAsNumber: true })}
+                {...register('amount', {
+                  setValueAs: (v: string) => Math.round(Number.parseFloat(v) * 100) || 0,
+                })}
               />
               {errors.amount && (
                 <span className="label-text-alt text-error mt-1">{errors.amount.message}</span>

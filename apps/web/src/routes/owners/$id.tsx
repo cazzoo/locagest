@@ -147,7 +147,7 @@ function OwnerInfoTab({ owner }: { owner: OwnerWithMembers }): React.ReactElemen
       phone: owner.phone ?? '',
       address: owner.address ?? '',
       siret: owner.siret ?? '',
-      capitalSocial: owner.capitalSocial ?? undefined,
+      capitalSocial: owner.capitalSocial != null ? owner.capitalSocial / 100 : undefined,
       notes: owner.notes ?? '',
     },
   })
@@ -165,7 +165,7 @@ function OwnerInfoTab({ owner }: { owner: OwnerWithMembers }): React.ReactElemen
         phone: updated.phone ?? '',
         address: updated.address ?? '',
         siret: updated.siret ?? '',
-        capitalSocial: updated.capitalSocial ?? undefined,
+        capitalSocial: updated.capitalSocial != null ? updated.capitalSocial / 100 : undefined,
         notes: updated.notes ?? '',
       })
     },
@@ -280,14 +280,17 @@ function OwnerInfoTab({ owner }: { owner: OwnerWithMembers }): React.ReactElemen
 
             <div className="form-control">
               <label className="label" htmlFor="capitalSocial">
-                <span className="label-text">Capital social (en centimes)</span>
+                <span className="label-text">Capital social (€)</span>
               </label>
               <input
                 id="capitalSocial"
                 type="number"
                 min={0}
+                step={0.01}
                 className="input input-bordered w-full"
-                {...register('capitalSocial', { valueAsNumber: true })}
+                {...register('capitalSocial', {
+                  setValueAs: (v: string) => Math.round(Number.parseFloat(v) * 100) || 0,
+                })}
               />
               {owner.capitalSocial != null && (
                 <span className="label-text-alt text-base-content/60 mt-1">

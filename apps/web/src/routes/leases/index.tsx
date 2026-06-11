@@ -518,14 +518,17 @@ function CreateLeaseModal({
 
             <div className="form-control">
               <label className="label" htmlFor="lease-rentAmount">
-                <span className="label-text">Loyer (en centimes)</span>
+                <span className="label-text">Loyer (€)</span>
               </label>
               <input
                 id="lease-rentAmount"
                 type="number"
                 min={0}
+                step={0.01}
                 className="input input-bordered w-full"
-                {...register('rentAmount', { valueAsNumber: true })}
+                {...register('rentAmount', {
+                  setValueAs: (v: string) => Math.round(Number.parseFloat(v) * 100) || 0,
+                })}
               />
               {errors.rentAmount && (
                 <span className="label-text-alt text-error mt-1">{errors.rentAmount.message}</span>
@@ -534,29 +537,33 @@ function CreateLeaseModal({
 
             <div className="form-control">
               <label className="label" htmlFor="lease-chargesAmount">
-                <span className="label-text">Charges (en centimes)</span>
+                <span className="label-text">Charges (€)</span>
               </label>
               <input
                 id="lease-chargesAmount"
                 type="number"
                 min={0}
+                step={0.01}
                 className="input input-bordered w-full"
-                {...register('chargesAmount', { valueAsNumber: true })}
+                {...register('chargesAmount', {
+                  setValueAs: (v: string) => Math.round(Number.parseFloat(v) * 100) || 0,
+                })}
               />
             </div>
 
             <div className="form-control">
               <label className="label" htmlFor="lease-depositAmount">
-                <span className="label-text">Dépôt de garantie (en centimes)</span>
+                <span className="label-text">Dépôt de garantie (€)</span>
               </label>
               <input
                 id="lease-depositAmount"
                 type="number"
                 min={0}
+                step={0.01}
                 className="input input-bordered w-full"
                 {...register('depositAmount', {
                   setValueAs: (v: string) =>
-                    v === '' || Number.isNaN(Number(v)) ? undefined : Number(v),
+                    v === '' || Number.isNaN(Number(v)) ? undefined : Math.round(Number(v) * 100),
                 })}
               />
             </div>

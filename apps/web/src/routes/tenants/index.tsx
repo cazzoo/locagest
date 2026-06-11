@@ -297,16 +297,17 @@ function CreateTenantModal({
 
             <div className="form-control">
               <label className="label" htmlFor="tenant-income">
-                <span className="label-text">Revenu annuel (en centimes)</span>
+                <span className="label-text">Revenu annuel (€)</span>
               </label>
               <input
                 id="tenant-income"
                 type="number"
                 min={0}
+                step={0.01}
                 className="input input-bordered w-full"
                 {...register('annualIncome', {
                   setValueAs: (v: string) =>
-                    v === '' || Number.isNaN(Number(v)) ? undefined : Number(v),
+                    v === '' || Number.isNaN(Number(v)) ? undefined : Math.round(Number(v) * 100),
                 })}
               />
             </div>

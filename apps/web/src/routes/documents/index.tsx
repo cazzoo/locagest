@@ -1383,7 +1383,6 @@ function ImportDocumentModal({
   )
 }
 
-
 interface ExtractedResource {
   type: 'document' | 'property' | 'owner' | 'tenant' | 'lease' | 'amount' | 'date'
   label: string
@@ -1411,7 +1410,8 @@ function buildExtractedResources(
     label: 'Document',
     value: [
       job.detectedType && `Type : ${job.detectedType}`,
-      job.detectedCategory && `Catégorie : ${DOCUMENT_CATEGORY_LABELS[job.detectedCategory] ?? job.detectedCategory}`,
+      job.detectedCategory &&
+        `Catégorie : ${DOCUMENT_CATEGORY_LABELS[job.detectedCategory] ?? job.detectedCategory}`,
       job.suggestedLabel && `Libellé : ${job.suggestedLabel}`,
       job.suggestedExpiryDate && `Expiration : ${formatDate(new Date(job.suggestedExpiryDate))}`,
     ]
@@ -1475,7 +1475,9 @@ function buildExtractedResources(
     icon: <FileText className="w-5 h-5" />,
   })
 
-  const amounts = data?.['amounts'] as Array<{ description: string; value_cents: number }> | undefined
+  const amounts = data?.['amounts'] as
+    | Array<{ description: string; value_cents: number }>
+    | undefined
   if (amounts && amounts.length > 0) {
     const amountStr = amounts
       .map((a) => `${a.description} : ${(a.value_cents / 100).toFixed(2)} €`)
@@ -1569,9 +1571,11 @@ function formatLeaseLabel(
 
 type ResourceMode = 'existing' | 'create'
 
-function parseFrenchAddress(
-  raw: string | undefined,
-): { street: string; postalCode: string; city: string } {
+function parseFrenchAddress(raw: string | undefined): {
+  street: string
+  postalCode: string
+  city: string
+} {
   if (!raw) return { street: '', postalCode: '', city: '' }
   const match = raw.match(/^(.*?)\s+(\d{5})\s+(.+)$/s)
   if (match && match[1] != null && match[2] != null && match[3] != null) {
@@ -1580,16 +1584,13 @@ function parseFrenchAddress(
   return { street: raw, postalCode: '', city: '' }
 }
 
-function splitNameHint(
-  hint: string | undefined,
-): { firstName: string; lastName: string } {
+function splitNameHint(hint: string | undefined): { firstName: string; lastName: string } {
   if (!hint) return { firstName: '', lastName: '' }
   const parts = hint.trim().split(/\s+/)
   const first = parts[0]
   if (parts.length === 1 || first == null) return { firstName: '', lastName: first ?? '' }
   return { firstName: first, lastName: parts.slice(1).join(' ') }
 }
-
 
 function CreateOwnerForm({
   parsed,
@@ -1620,10 +1621,7 @@ function CreateOwnerForm({
   })
 
   return (
-    <form
-      className="mt-2 space-y-2"
-      onSubmit={handleSubmit((v) => mutation.mutate(v))}
-    >
+    <form className="mt-2 space-y-2" onSubmit={handleSubmit((v) => mutation.mutate(v))}>
       <div className="flex gap-2 items-start">
         <select className="select select-bordered select-xs" {...register('type')}>
           <option value="individual">Particulier</option>
@@ -1648,11 +1646,7 @@ function CreateOwnerForm({
           {mutation.error instanceof Error ? mutation.error.message : 'Erreur de création'}
         </p>
       )}
-      <button
-        type="submit"
-        className="btn btn-primary btn-xs"
-        disabled={mutation.isPending}
-      >
+      <button type="submit" className="btn btn-primary btn-xs" disabled={mutation.isPending}>
         {mutation.isPending && <span className="loading loading-spinner loading-xs" />}
         <Plus className="w-3 h-3" />
         Créer
@@ -1696,10 +1690,7 @@ function CreatePropertyForm({
   })
 
   return (
-    <form
-      className="mt-2 space-y-2"
-      onSubmit={handleSubmit((v) => mutation.mutate(v))}
-    >
+    <form className="mt-2 space-y-2" onSubmit={handleSubmit((v) => mutation.mutate(v))}>
       <div className="grid grid-cols-2 gap-2">
         <div>
           <input
@@ -1755,11 +1746,7 @@ function CreatePropertyForm({
           {mutation.error instanceof Error ? mutation.error.message : 'Erreur de création'}
         </p>
       )}
-      <button
-        type="submit"
-        className="btn btn-primary btn-xs"
-        disabled={mutation.isPending}
-      >
+      <button type="submit" className="btn btn-primary btn-xs" disabled={mutation.isPending}>
         {mutation.isPending && <span className="loading loading-spinner loading-xs" />}
         <Plus className="w-3 h-3" />
         Créer
@@ -1799,10 +1786,7 @@ function CreateTenantForm({
   })
 
   return (
-    <form
-      className="mt-2 space-y-2"
-      onSubmit={handleSubmit((v) => mutation.mutate(v))}
-    >
+    <form className="mt-2 space-y-2" onSubmit={handleSubmit((v) => mutation.mutate(v))}>
       <div className="grid grid-cols-2 gap-2">
         <div>
           <input
@@ -1833,19 +1817,13 @@ function CreateTenantForm({
         className="input input-bordered input-xs w-full"
         {...register('email')}
       />
-      {errors.email && (
-        <span className="text-error text-xs">{errors.email.message as string}</span>
-      )}
+      {errors.email && <span className="text-error text-xs">{errors.email.message as string}</span>}
       {mutation.isError && (
         <p className="text-error text-xs">
           {mutation.error instanceof Error ? mutation.error.message : 'Erreur de création'}
         </p>
       )}
-      <button
-        type="submit"
-        className="btn btn-primary btn-xs"
-        disabled={mutation.isPending}
-      >
+      <button type="submit" className="btn btn-primary btn-xs" disabled={mutation.isPending}>
         {mutation.isPending && <span className="loading loading-spinner loading-xs" />}
         <Plus className="w-3 h-3" />
         Créer
@@ -1866,7 +1844,9 @@ function CreateLeaseForm({
   onCreated: (id: string) => void
 }): React.ReactElement {
   const data = parsed['extracted_data'] as Record<string, unknown> | undefined
-  const amounts = data?.['amounts'] as Array<{ description: string; value_cents: number }> | undefined
+  const amounts = data?.['amounts'] as
+    | Array<{ description: string; value_cents: number }>
+    | undefined
   const rentAmount = amounts?.find(
     (a) =>
       a.description.toLowerCase().includes('loyer') || a.description.toLowerCase().includes('rent'),
@@ -1885,7 +1865,7 @@ function CreateLeaseForm({
       tenantId,
       type: 'residential' as const,
       startDate: startDateHint ? new Date(`${startDateHint}T00:00:00`) : new Date(),
-      rentAmount: rentAmount?.value_cents ?? 0,
+      rentAmount: rentAmount?.value_cents != null ? rentAmount.value_cents / 100 : 0,
       chargesAmount: 0,
       paymentDay: 1,
     },
@@ -1898,10 +1878,7 @@ function CreateLeaseForm({
   })
 
   return (
-    <form
-      className="mt-2 space-y-2"
-      onSubmit={handleSubmit((v) => mutation.mutate(v))}
-    >
+    <form className="mt-2 space-y-2" onSubmit={handleSubmit((v) => mutation.mutate(v))}>
       <div className="grid grid-cols-2 gap-2">
         <div>
           <label className="text-xs text-base-content/60">Début</label>
@@ -1917,11 +1894,14 @@ function CreateLeaseForm({
           )}
         </div>
         <div>
-          <label className="text-xs text-base-content/60">Loyer (ctes)</label>
+          <label className="text-xs text-base-content/60">Loyer (€)</label>
           <input
             type="number"
             className="input input-bordered input-xs w-full"
-            {...register('rentAmount', { valueAsNumber: true })}
+            step={0.01}
+            {...register('rentAmount', {
+              setValueAs: (v: string) => Math.round(Number.parseFloat(v) * 100) || 0,
+            })}
           />
           {errors.rentAmount && (
             <span className="text-error text-xs">{errors.rentAmount.message as string}</span>
@@ -1933,11 +1913,7 @@ function CreateLeaseForm({
           {mutation.error instanceof Error ? mutation.error.message : 'Erreur de création'}
         </p>
       )}
-      <button
-        type="submit"
-        className="btn btn-primary btn-xs"
-        disabled={mutation.isPending}
-      >
+      <button type="submit" className="btn btn-primary btn-xs" disabled={mutation.isPending}>
         {mutation.isPending && <span className="loading loading-spinner loading-xs" />}
         <Plus className="w-3 h-3" />
         Créer
@@ -1988,7 +1964,17 @@ function ImportConfirmPanel({
   }, [job.extractedData])
 
   const resources = useMemo(
-    () => buildExtractedResources(parsed, job, owners, properties, tenants, leases, propertyMap, tenantMap),
+    () =>
+      buildExtractedResources(
+        parsed,
+        job,
+        owners,
+        properties,
+        tenants,
+        leases,
+        propertyMap,
+        tenantMap,
+      ),
     [parsed, job, owners, properties, tenants, leases, propertyMap, tenantMap],
   )
 
@@ -2070,7 +2056,15 @@ function ImportConfirmPanel({
       return { type: job.suggestedEntityType, id: job.suggestedEntityId }
     }
     return null
-  }, [approved, mode, entityOverrides, newEntityIds, resources, job.suggestedEntityType, job.suggestedEntityId])
+  }, [
+    approved,
+    mode,
+    entityOverrides,
+    newEntityIds,
+    resources,
+    job.suggestedEntityType,
+    job.suggestedEntityId,
+  ])
 
   const resolvedPropertyId = resolveEntityId('property')
   const resolvedTenantId = resolveEntityId('tenant')
@@ -2147,9 +2141,7 @@ function ImportConfirmPanel({
               resolvedTenantId={resolvedTenantId}
               onToggle={() => toggleApproved(res.type)}
               onModeChange={(m) => handleModeChange(res.type, m)}
-              onEntityChange={(id) =>
-                setEntityOverrides((prev) => ({ ...prev, [res.type]: id }))
-              }
+              onEntityChange={(id) => setEntityOverrides((prev) => ({ ...prev, [res.type]: id }))}
               onEntityCreated={(id) => handleEntityCreated(res.type, id)}
               allMaps={allMaps}
             />
@@ -2164,7 +2156,9 @@ function ImportConfirmPanel({
               {resolveEntityLabel(primaryEntity.type, primaryEntity.id, allMaps).label}
             </span>
           ) : (
-            <span className="text-sm text-error">Aucune entité sélectionnée — sélectionnez au moins une ressource</span>
+            <span className="text-sm text-error">
+              Aucune entité sélectionnée — sélectionnez au moins une ressource
+            </span>
           )}
         </div>
 
@@ -2235,9 +2229,7 @@ function ExtractedResourceCard({
   }, [newEntityId, resource.type, isLinkable, allMaps])
 
   const canCreateLease =
-    resource.type === 'lease' &&
-    resolvedPropertyId != null &&
-    resolvedTenantId != null
+    resource.type === 'lease' && resolvedPropertyId != null && resolvedTenantId != null
 
   const showModeTabs = isLinkable && approved && !isCreated
 
@@ -2256,9 +2248,7 @@ function ExtractedResourceCard({
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="font-medium text-sm">{resource.label}</span>
-              {isCreated && (
-                <span className="badge badge-info badge-xs">Nouveau</span>
-              )}
+              {isCreated && <span className="badge badge-info badge-xs">Nouveau</span>}
               {hasMatch && !isCreated && mode === 'existing' && (
                 <span className="badge badge-success badge-xs">Correspondance trouvée</span>
               )}
@@ -2275,11 +2265,7 @@ function ExtractedResourceCard({
 
           <p className="text-sm text-base-content/70 mt-1">{resource.value || '—'}</p>
 
-          {isCreated && createdLabel && (
-            <p className="text-sm text-info mt-1">
-              ✓ {createdLabel}
-            </p>
-          )}
+          {isCreated && createdLabel && <p className="text-sm text-info mt-1">✓ {createdLabel}</p>}
 
           {showModeTabs && (
             <div role="tablist" className="tabs tabs-xs mt-2">
@@ -2336,14 +2322,17 @@ function ExtractedResourceCard({
               {resource.type === 'tenant' && (
                 <CreateTenantForm parsed={parsed} onCreated={onEntityCreated} />
               )}
-              {resource.type === 'lease' && canCreateLease && resolvedPropertyId && resolvedTenantId && (
-                <CreateLeaseForm
-                  parsed={parsed}
-                  propertyId={resolvedPropertyId}
-                  tenantId={resolvedTenantId}
-                  onCreated={onEntityCreated}
-                />
-              )}
+              {resource.type === 'lease' &&
+                canCreateLease &&
+                resolvedPropertyId &&
+                resolvedTenantId && (
+                  <CreateLeaseForm
+                    parsed={parsed}
+                    propertyId={resolvedPropertyId}
+                    tenantId={resolvedTenantId}
+                    onCreated={onEntityCreated}
+                  />
+                )}
             </>
           )}
         </div>
