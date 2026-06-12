@@ -834,3 +834,52 @@ export const latePaymentEscalations = sqliteTable(
     index('idx_late_esc_step').on(table.currentStep),
   ],
 )
+
+// === LETTERS ===
+
+export const letters = sqliteTable(
+  'letters',
+  {
+    id: text('id').primaryKey(),
+    letterType: text('letter_type', {
+      enum: [
+        'conge_proprietaire',
+        'conge_locataire',
+        'relance_loyer',
+        'mise_en_demeure',
+        'augmentation_loyer',
+        'quittance',
+        'attestation',
+        'reponse_demande',
+        'autre',
+      ],
+    }).notNull(),
+    subject: text('subject').notNull(),
+    content: text('content').notNull(),
+    status: text('status', {
+      enum: ['draft', 'sent', 'acknowledged', 'cancelled'],
+    })
+      .notNull()
+      .default('draft'),
+    tenantId: text('tenant_id').references(() => tenants.id, { onDelete: 'set null' }),
+    leaseId: text('lease_id').references(() => leases.id, { onDelete: 'set null' }),
+    propertyId: text('property_id').references(() => properties.id, { onDelete: 'set null' }),
+    ownerId: text('owner_id').references(() => owners.id, { onDelete: 'set null' }),
+    sentAt: integer('sent_at', { mode: 'timestamp' }),
+    sentTo: text('sent_to'),
+    acknowledgedAt: integer('acknowledged_at', { mode: 'timestamp' }),
+    createdBy: text('created_by'),
+    createdAt: integer('created_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    updatedAt: integer('updated_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [
+    index('idx_letters_type').on(table.letterType),
+    index('idx_letters_status').on(table.status),
+    index('idx_letters_tenant').on(table.tenantId),
+    index('idx_letters_lease').on(table.leaseId),
+  ],
+)
