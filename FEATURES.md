@@ -712,3 +712,34 @@ Dedicated `/letters` page to manage all tenant/owner correspondence with AI-powe
   - **Manual**: Write subject + content directly
 - Sidebar nav: "Correspondance" (Mail icon) after "Impayés"
 - Sidebar nav: "Impayés" (AlertTriangle icon) after "Loyers"
+
+## Security Deposit Timeline
+
+### Backend
+- `deposit_deductions` table with columns: id, lease_id (FK), category (repair/cleaning/unpaid_rent/unpaid_charges/damage/other), description, amount (cents), inventory_item_id (FK nullable), created_at
+- Service (`services/deposit.ts`): CRUD for deductions, timeline generation, auto-suggest from exit inventory, collect/return deposit, PDF letter data
+- API routes (`routes/deposits.ts`): GET timeline, GET/POST/DELETE deductions, POST collect/return, GET suggest-deductions, GET return-letter-pdf
+
+### Deposit Timeline
+- Visual timeline per lease showing: collection event, legal return deadline (1 month full / 2 months with deductions), deductions added, return event
+- Stats cards: deposit amount, total deductions, net return, days remaining until legal deadline
+- Countdown: green (plenty of time), warning (approaching), overdue (red with "Xj de retard")
+- Deadline auto-calculated from lease end date + legal delay (1 month without deductions, 2 months with)
+
+### Deduction Management
+- Add manual deductions: category, description, amount in euros
+- Auto-suggest from exit inventory: scans damaged items with repair estimates, one-click add as deduction
+- Delete individual deductions
+- Category options: Réparation, Nettoyage, Loyer impayé, Charges impayées, Dommage, Autre
+
+### Deposit Return Letter PDF
+- Professional PDF with landlord/tenant/property info
+- Itemized deductions table with category, description, amount
+- Net return amount highlighted
+- Signature blocks for both parties
+- Generated via `generateDepositReturnPdf()` in PDFKit
+
+### Frontend
+- "Dépôt de garantie" tab on lease detail page
+- Action buttons: Encaisser / Restituer / Télécharger l'accusé de restitution / Ajouter une retenue / Suggérer depuis l'état des lieux
+- DaisyUI timeline component for chronological view
