@@ -8,6 +8,7 @@ dist/
 # Runtime data
 data/locagest.db
 data/uploads/
+apps/server/data/
 
 # Environment
 .env
@@ -33,3 +34,8 @@ drizzle/meta/
 
 # Coverage
 coverage/
+
+# E2E test artifacts
+playwright-report/
+test-results/
+.playwright-mcp/
