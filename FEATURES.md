@@ -673,3 +673,42 @@ Dedicated `/late-payments` page tracking overdue rent with an automated 3-step e
   - Step progress indicator (checkmarks for completed steps, arrow for current)
   - "Passer à [next step]" and "Résolu" action buttons
 - Sidebar nav: "Impayés" (AlertTriangle icon) after "Loyers"
+
+## Correspondence & Letter Center
+
+Dedicated `/letters` page to manage all tenant/owner correspondence with AI-powered drafting.
+
+### Letter Lifecycle
+- **Draft** → **Sent** → **Acknowledged** / **Cancelled**
+- Status badges with distinct colors per state
+
+### Backend
+- **DB table**: `letters` with type, subject, content, status, entity links (tenant/lease/property/owner), sent tracking
+- **Service** (`services/letters.ts`):
+  - `listLetters()` — Filter by status, type, tenant, lease, search
+  - `createLetter()` — Create from scratch or after AI generation
+  - `updateLetter()` — Edit drafts only
+  - `deleteLetter()` — Delete drafts only
+  - `sendLetter()` — Send via configured SMTP (reuses notification email adapter)
+  - `acknowledgeLetter()` — Mark sent letter as acknowledged
+  - `getLetterStats()` — Aggregate counts by status and type
+- **API routes** (`routes/letters.ts`):
+  - `GET /api/v1/letters` — List with filters
+  - `GET /api/v1/letters/stats` — Statistics
+  - `GET /api/v1/letters/:id` — Single letter
+  - `POST /api/v1/letters` — Create manual letter
+  - `POST /api/v1/letters/generate` — AI-generate + save (uses existing `draftLetter()` service)
+  - `PUT /api/v1/letters/:id` — Update draft
+  - `POST /api/v1/letters/:id/send` — Send via SMTP
+  - `POST /api/v1/letters/:id/acknowledge` — Acknowledge receipt
+  - `DELETE /api/v1/letters/:id` — Delete draft
+
+### Frontend
+- Status filter tabs: Toutes / Brouillon / Envoyée / Accusé de réception
+- Letter cards showing subject, type badge, status badge, tenant/property/date, sent info
+- "Envoyer" / "Accuser réception" / delete actions per status
+- Creation wizard with two modes:
+  - **IA**: Select type + tenant + lease, describe context → AI generates full letter
+  - **Manual**: Write subject + content directly
+- Sidebar nav: "Correspondance" (Mail icon) after "Impayés"
+- Sidebar nav: "Impayés" (AlertTriangle icon) after "Loyers"
