@@ -16,6 +16,7 @@ import { backupRoutes } from './routes/backup.ts'
 import { bilanRoutes } from './routes/bilan.ts'
 import { chargesRoutes } from './routes/charges.ts'
 import { dashboardRoutes } from './routes/dashboard.ts'
+import { depositRoutes } from './routes/deposits.ts'
 import { documentImportRoutes } from './routes/document-import.ts'
 import { documentRoutes } from './routes/documents.ts'
 import { apiRoutes } from './routes/index.ts'
@@ -86,6 +87,7 @@ app.route('/api/v1/dashboard', dashboardRoutes)
 app.route('/api/v1/irl', irlRoutes)
 app.route('/api/v1/late-payments', latePaymentRoutes)
 app.route('/api/v1/letters', letterRoutes)
+app.route('/api/v1/deposits', depositRoutes)
 app.route('/api/v1/scheduler', schedulerRoutes)
 
 async function start(): Promise<void> {

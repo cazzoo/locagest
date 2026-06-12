@@ -971,3 +971,110 @@ export async function generateLeaseContractPdf(data: LeaseContractData): Promise
     doc.end()
   })
 }
+
+export async function generateDepositReturnPdf(data: {
+  landlordName: string
+  landlordAddress: string
+  tenantName: string
+  tenantAddress: string
+  propertyName: string
+  propertyAddress: string
+  leaseStartDate: Date
+  leaseEndDate: Date | null
+  depositAmount: number
+  deductions: { category: string; description: string; amount: number }[]
+  totalDeductions: number
+  netReturn: number
+  returnDate: Date
+  hasDeductions: boolean
+}): Promise<string> {
+  await mkdir(PDF_DIR, { recursive: true })
+  const fileName = `deposit-return-${Date.now()}.pdf`
+  const filePath = resolve(PDF_DIR, fileName)
+
+  return new Promise((resolvePromise, reject) => {
+    const doc = new PDFDocument({
+      size: 'A4',
+      margins: { top: 50, bottom: 50, left: 50, right: 50 },
+    })
+    const chunks: Buffer[] = []
+
+    doc.on('data', (chunk: Buffer) => chunks.push(chunk))
+    doc.on('end', async () => {
+      const buffer = Buffer.concat(chunks)
+      await writeFile(filePath, buffer)
+      resolvePromise(fileName)
+    })
+    doc.on('error', reject)
+
+    const fmtEuro = (cents: number) => `${(cents / 100).toFixed(2)} €`
+    const fmtDate = (d: Date | null) => d ? new Date(d).toLocaleDateString('fr-FR') : 'N/A'
+
+    doc.fontSize(18).font('Helvetica-Bold')
+    doc.text('Accusé de restitution du dépôt de garantie', { align: 'center' })
+    doc.moveDown(1)
+
+    doc.fontSize(10).font('Helvetica')
+    doc.text(`Fait le ${fmtDate(data.returnDate)}`, { align: 'right' })
+    doc.moveDown(1)
+
+    doc.font('Helvetica-Bold').text('Bailleur :')
+    doc.font('Helvetica').text(data.landlordName)
+    doc.text(data.landlordAddress)
+    doc.moveDown(0.5)
+
+    doc.font('Helvetica-Bold').text('Locataire :')
+    doc.font('Helvetica').text(data.tenantName)
+    doc.text(data.tenantAddress)
+    doc.moveDown(0.5)
+
+    doc.font('Helvetica-Bold').text('Logement :')
+    doc.font('Helvetica').text(`${data.propertyName} — ${data.propertyAddress}`)
+    doc.moveDown(0.5)
+
+    doc.font('Helvetica-Bold').text('Bail :')
+    doc.font('Helvetica').text(`Du ${fmtDate(data.leaseStartDate)} au ${fmtDate(data.leaseEndDate)}`)
+    doc.moveDown(1)
+
+    doc.font('Helvetica-Bold').fontSize(11)
+    doc.text(`Dépôt de garantie encaissé : ${fmtEuro(data.depositAmount)}`)
+    doc.moveDown(0.5)
+
+    if (data.hasDeductions) {
+      doc.fontSize(10).font('Helvetica-Bold').text('Retenues :')
+      doc.moveDown(0.3)
+
+      doc.font('Helvetica').fontSize(9)
+      for (const d of data.deductions) {
+        doc.text(`• ${d.category} — ${d.description} : ${fmtEuro(d.amount)}`)
+      }
+
+      doc.moveDown(0.3)
+      doc.font('Helvetica-Bold').fontSize(10)
+      doc.text(`Total retenues : ${fmtEuro(data.totalDeductions)}`, { align: 'right' })
+      doc.moveDown(0.5)
+    }
+
+    doc.font('Helvetica-Bold').fontSize(12)
+    doc.text(`Montant restitué : ${fmtEuro(data.netReturn)}`, { align: 'center' })
+    doc.moveDown(2)
+
+    doc.fontSize(10).font('Helvetica')
+    doc.text('Signature du bailleur :')
+    doc.moveDown(2)
+    doc.text('_________________________')
+    doc.moveDown(2)
+    doc.text('Signature du locataire :')
+    doc.moveDown(2)
+    doc.text('_________________________')
+
+    doc.moveDown(2)
+    doc.fontSize(7).font('Helvetica-Oblique')
+    doc.text(
+      `Document généré par LocaGest le ${new Date().toLocaleDateString('fr-FR')}`,
+      { align: 'center' },
+    )
+
+    doc.end()
+  })
+}
