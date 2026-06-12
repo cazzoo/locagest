@@ -18,11 +18,14 @@
     "check:fix": "biome check --fix .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "e2e": "playwright test",
+    "e2e:ui": "playwright test --ui",
     "killdev": "sh -c 'pkill -9 -f \"tsx watch\" 2>/dev/null; pkill -9 -f vite 2>/dev/null; exit 0'",
     "typecheck": "npm run typecheck --workspaces"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.0.0",
+    "@playwright/test": "^1.60.0",
     "concurrently": "^9.1.0",
     "typescript": "^5.8.0",
     "vitest": "^3.2.0"
