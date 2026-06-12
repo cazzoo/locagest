@@ -4,9 +4,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowLeft,
   Banknote,
+  CalendarClock,
   CheckCircle2,
+  Clock,
   FileText,
   PiggyBank,
+  Plus,
   RefreshCw,
   Trash2,
   XCircle,
@@ -47,7 +50,7 @@ const returnDepositFormSchema = z.object({
 type ReturnDepositFormInput = z.input<typeof returnDepositFormSchema>
 type ReturnDepositFormOutput = z.output<typeof returnDepositFormSchema>
 
-type TabKey = 'info' | 'actions'
+type TabKey = 'info' | 'deposit' | 'actions'
 
 function _toDateInputValue(value: Date | string | null | undefined): string {
   if (value == null) return ''
@@ -178,10 +181,19 @@ export function LeaseDetailPage(): React.ReactElement {
         >
           Cycle de vie
         </button>
+        <button
+          type="button"
+          role="tab"
+          className={`tab ${activeTab === 'deposit' ? 'tab-active' : ''}`}
+          onClick={() => setActiveTab('deposit')}
+        >
+          Dépôt de garantie
+        </button>
       </div>
 
       {activeTab === 'info' && <LeaseInfoTab lease={lease} />}
       {activeTab === 'actions' && <LeaseActionsTab lease={lease} />}
+      {activeTab === 'deposit' && <DepositTab lease={lease} />}
     </div>
   )
 }
@@ -498,6 +510,395 @@ function LeaseInfoTab({ lease }: { lease: Lease }): React.ReactElement {
         </div>
       </div>
     </form>
+  )
+}
+
+type DepositDeduction = {
+  id: string
+  category: 'repair' | 'cleaning' | 'unpaid_rent' | 'unpaid_charges' | 'damage' | 'other'
+  description: string
+  amount: number
+  inventoryItemId: string | null
+  createdAt: string
+}
+
+type DepositTimelineData = {
+  events: { type: string; date: string; label: string; details?: string }[]
+  depositAmount: number
+  depositStatus: string
+  collectedAt: string | null
+  returnDate: string | null
+  deductionsTotal: number
+  netReturn: number
+  returnDeadline: string | null
+  daysRemaining: number | null
+}
+
+type SuggestedDeduction = {
+  itemId: string
+  itemName: string
+  roomName: string
+  condition: string
+  repairEstimate: number | null
+  description: string
+}
+
+const CATEGORY_OPTIONS = [
+  { value: 'repair', label: 'Réparation' },
+  { value: 'cleaning', label: 'Nettoyage' },
+  { value: 'unpaid_rent', label: 'Loyer impayé' },
+  { value: 'unpaid_charges', label: 'Charges impayées' },
+  { value: 'damage', label: 'Dommage' },
+  { value: 'other', label: 'Autre' },
+] as const
+
+function DepositTab({ lease }: { lease: Lease }): React.ReactElement {
+  const queryClient = useQueryClient()
+  const [showAddForm, setShowAddForm] = useState(false)
+  const [showSuggestions, setShowSuggestions] = useState(false)
+  const [newCategory, setNewCategory] = useState<string>('damage')
+  const [newDescription, setNewDescription] = useState('')
+  const [newAmount, setNewAmount] = useState('')
+
+  const timelineQuery = useQuery({
+    queryKey: ['deposit-timeline', lease.id],
+    queryFn: () => unwrap(api.get<DepositTimelineData>(`/api/v1/deposits/${lease.id}/timeline`)),
+  })
+
+  const deductionsQuery = useQuery({
+    queryKey: ['deposit-deductions', lease.id],
+    queryFn: () => unwrap(api.get<DepositDeduction[]>(`/api/v1/deposits/${lease.id}/deductions`)),
+  })
+
+  const suggestionsQuery = useQuery({
+    queryKey: ['deposit-suggestions', lease.id],
+    queryFn: () => unwrap(api.get<SuggestedDeduction[]>(`/api/v1/deposits/${lease.id}/suggest-deductions`)),
+    enabled: showSuggestions,
+  })
+
+  const addDeductionMutation = useMutation({
+    mutationFn: (input: { category: string; description: string; amount: number; inventoryItemId?: string }) =>
+      unwrap(api.post<DepositDeduction>(`/api/v1/deposits/${lease.id}/deductions`, input)),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['deposit-timeline', lease.id] })
+      queryClient.invalidateQueries({ queryKey: ['deposit-deductions', lease.id] })
+      setShowAddForm(false)
+      setNewDescription('')
+      setNewAmount('')
+    },
+  })
+
+  const deleteDeductionMutation = useMutation({
+    mutationFn: (deductionId: string) =>
+      unwrap(api.delete<{ ok: true }>(`/api/v1/deposits/${lease.id}/deductions/${deductionId}`)),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['deposit-timeline', lease.id] })
+      queryClient.invalidateQueries({ queryKey: ['deposit-deductions', lease.id] })
+    },
+  })
+
+  const collectMutation = useMutation({
+    mutationFn: () =>
+      unwrap(api.post<{ collected: true }>(`/api/v1/deposits/${lease.id}/collect`)),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['deposit-timeline', lease.id] })
+      queryClient.invalidateQueries({ queryKey: ['lease', lease.id] })
+    },
+  })
+
+  const returnMutation = useMutation({
+    mutationFn: () =>
+      unwrap(api.post<{ returned: true }>(`/api/v1/deposits/${lease.id}/return`, { returnDate: new Date().toISOString() })),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['deposit-timeline', lease.id] })
+      queryClient.invalidateQueries({ queryKey: ['lease', lease.id] })
+    },
+  })
+
+  const pdfMutation = useMutation({
+    mutationFn: () =>
+      unwrap(api.get<{ fileName: string }>(`/api/v1/deposits/${lease.id}/return-letter-pdf`)),
+    onSuccess: (data) => {
+      window.open(`/api/v1/documents/download/${data.fileName}`, '_blank')
+    },
+  })
+
+  const timeline = timelineQuery.data
+  const deductions = deductionsQuery.data ?? []
+
+  if (timelineQuery.isLoading) {
+    return (
+      <div className="flex justify-center py-16">
+        <span className="loading loading-spinner loading-lg text-primary" />
+      </div>
+    )
+  }
+
+  if (!timeline) return <div className="text-center py-8 text-base-content/60">Aucune donnée</div>
+
+  const canCollect = lease.depositStatus === 'pending' && lease.depositAmount != null && lease.depositAmount > 0
+  const canReturn = lease.depositStatus === 'collected' || lease.depositStatus === 'partially_returned'
+  const isReturned = lease.depositStatus === 'returned' || lease.depositStatus === 'partially_returned'
+
+  return (
+    <div className="space-y-6">
+      <div className="stats shadow w-full">
+        <div className="stat">
+          <div className="stat-title">Dépôt de garantie</div>
+          <div className="stat-value text-2xl">{formatCurrency(timeline.depositAmount)}</div>
+          <div className="stat-desc"><DepositStatusBadge status={timeline.depositStatus as 'pending' | 'collected' | 'returned' | 'partially_returned'} /></div>
+        </div>
+        <div className="stat">
+          <div className="stat-title">Retenues</div>
+          <div className="stat-value text-2xl text-error">{formatCurrency(timeline.deductionsTotal)}</div>
+          <div className="stat-desc">{deductions.length} retenue{deductions.length !== 1 ? 's' : ''}</div>
+        </div>
+        <div className="stat">
+          <div className="stat-title">Restitution nette</div>
+          <div className="stat-value text-2xl text-success">{formatCurrency(timeline.netReturn)}</div>
+        </div>
+        <div className="stat">
+          <div className="stat-title">Délai légal</div>
+          <div className="stat-value text-2xl">
+            {timeline.daysRemaining != null
+              ? timeline.daysRemaining > 0
+                ? `${timeline.daysRemaining}j`
+                : timeline.daysRemaining === 0
+                  ? "Aujourd'hui"
+                  : `${Math.abs(timeline.daysRemaining)}j de retard`
+              : '—'}
+          </div>
+          {timeline.returnDeadline && (
+            <div className="stat-desc">
+              <CalendarClock className="w-3 h-3 inline" />
+              Limite : {formatDate(timeline.returnDeadline)}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {canCollect && (
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            disabled={collectMutation.isPending}
+            onClick={() => collectMutation.mutate()}
+          >
+            {collectMutation.isPending ? <span className="loading loading-spinner loading-sm" /> : <PiggyBank className="w-4 h-4" />}
+            Encaisser le dépôt
+          </button>
+        )}
+        {canReturn && (
+          <button
+            type="button"
+            className="btn btn-success btn-sm"
+            disabled={returnMutation.isPending}
+            onClick={() => returnMutation.mutate()}
+          >
+            {returnMutation.isPending ? <span className="loading loading-spinner loading-sm" /> : <CheckCircle2 className="w-4 h-4" />}
+            Restituer
+          </button>
+        )}
+        {isReturned && (
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            disabled={pdfMutation.isPending}
+            onClick={() => pdfMutation.mutate()}
+          >
+            {pdfMutation.isPending ? <span className="loading loading-spinner loading-sm" /> : <FileText className="w-4 h-4" />}
+            Télécharger l'accusé de restitution
+          </button>
+        )}
+        {canReturn && (
+          <>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setShowAddForm(!showAddForm)}
+            >
+              <Plus className="w-4 h-4" /> Ajouter une retenue
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setShowSuggestions(!showSuggestions)}
+            >
+              <RefreshCw className="w-4 h-4" /> Suggérer depuis l'état des lieux
+            </button>
+          </>
+        )}
+      </div>
+
+      {showAddForm && (
+        <div className="card bg-base-100 border border-base-300">
+          <div className="card-body p-4">
+            <h3 className="font-semibold mb-2">Ajouter une retenue</h3>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <select
+                className="select select-bordered select-sm"
+                value={newCategory}
+                onChange={(e) => setNewCategory(e.target.value)}
+              >
+                {CATEGORY_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
+              </select>
+              <input
+                type="text"
+                className="input input-bordered input-sm"
+                placeholder="Description"
+                value={newDescription}
+                onChange={(e) => setNewDescription(e.target.value)}
+              />
+              <div className="flex gap-2">
+                <input
+                  type="number"
+                  className="input input-bordered input-sm flex-1"
+                  placeholder="Montant (€)"
+                  step="0.01"
+                  value={newAmount}
+                  onChange={(e) => setNewAmount(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled={addDeductionMutation.isPending || !newDescription || !newAmount}
+                  onClick={() => {
+                    const euros = parseFloat(newAmount)
+                    if (Number.isNaN(euros) || euros <= 0) return
+                    addDeductionMutation.mutate({
+                      category: newCategory,
+                      description: newDescription,
+                      amount: Math.round(euros * 100),
+                    })
+                  }}
+                >
+                  Ajouter
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showSuggestions && suggestionsQuery.data && suggestionsQuery.data.length > 0 && (
+        <div className="card bg-base-100 border border-base-300">
+          <div className="card-body p-4">
+            <h3 className="font-semibold mb-2">Suggestions depuis l'état des lieux de sortie</h3>
+            <div className="space-y-2">
+              {suggestionsQuery.data.map((s) => (
+                <div key={s.itemId} className="flex items-center justify-between p-2 bg-base-200 rounded-lg">
+                  <div>
+                    <span className="font-medium">{s.itemName}</span>
+                    <span className="text-xs text-base-content/60 ml-2">({s.roomName})</span>
+                    <p className="text-xs text-base-content/50">{s.description}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {s.repairEstimate != null && (
+                      <span className="text-sm text-error">{formatCurrency(s.repairEstimate)}</span>
+                    )}
+                    <button
+                      type="button"
+                      className="btn btn-xs btn-primary"
+                      onClick={() => {
+                        addDeductionMutation.mutate({
+                          category: 'damage',
+                          description: `${s.itemName} (${s.roomName}) — ${s.description}`,
+                          amount: s.repairEstimate ?? 0,
+                          inventoryItemId: s.itemId,
+                        })
+                      }}
+                    >
+                      <Plus className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showSuggestions && suggestionsQuery.data?.length === 0 && (
+        <div className="text-center py-4 text-base-content/60 text-sm">
+          Aucun dommage trouvé dans l'état des lieux de sortie
+        </div>
+      )}
+
+      {deductions.length > 0 && (
+        <div className="card bg-base-100 border border-base-300">
+          <div className="card-body p-4">
+            <h3 className="font-semibold mb-2">Retenues</h3>
+            <table className="table table-sm">
+              <thead>
+                <tr>
+                  <th>Catégorie</th>
+                  <th>Description</th>
+                  <th>Montant</th>
+                  <th className="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {deductions.map((d) => (
+                  <tr key={d.id}>
+                    <td><span className="badge badge-sm badge-outline">{CATEGORY_OPTIONS.find((o) => o.value === d.category)?.label ?? d.category}</span></td>
+                    <td className="text-sm">{d.description}</td>
+                    <td className="text-sm text-error">{formatCurrency(d.amount)}</td>
+                    <td className="text-right">
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-xs text-error"
+                        onClick={() => deleteDeductionMutation.mutate(d.id)}
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td colSpan={2} className="font-semibold">Total</td>
+                  <td className="font-semibold text-error">{formatCurrency(timeline.deductionsTotal)}</td>
+                  <td />
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+      )}
+
+      <div className="card bg-base-100 border border-base-300">
+        <div className="card-body p-4">
+          <h3 className="font-semibold mb-3">Chronologie</h3>
+          {timeline.events.length === 0 ? (
+            <p className="text-sm text-base-content/60 text-center py-4">Aucun événement</p>
+          ) : (
+            <ul className="timeline timeline-vertical timeline-compact">
+              {timeline.events.map((event, i) => (
+                <li key={i}>
+                  {i > 0 && <hr />}
+                  <div className={`timeline-middle ${event.type === 'returned' ? 'text-success' : event.type === 'deduction_added' ? 'text-error' : 'text-primary'}`}>
+                    {event.type === 'collected' && <PiggyBank className="w-4 h-4" />}
+                    {event.type === 'return_deadline' && <Clock className="w-4 h-4" />}
+                    {event.type === 'deduction_added' && <XCircle className="w-4 h-4" />}
+                    {event.type === 'returned' && <CheckCircle2 className="w-4 h-4" />}
+                  </div>
+                  <div className="timeline-end timeline-box border-base-300">
+                    <div className="text-sm font-semibold">{event.label}</div>
+                    <div className="text-xs text-base-content/60">{formatDate(event.date)}</div>
+                    {event.details && <div className="text-xs text-base-content/50 mt-1">{event.details}</div>}
+                  </div>
+                  {i < timeline.events.length - 1 && <hr />}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    </div>
   )
 }
 
