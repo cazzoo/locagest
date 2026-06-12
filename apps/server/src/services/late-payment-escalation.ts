@@ -1,4 +1,3 @@
-import { and, eq, isNotNull, isNull } from 'drizzle-orm'
 import { getDb } from '@locagest/db'
 import type { EscalationStep } from '@locagest/db/schema'
 import {
@@ -8,6 +7,7 @@ import {
   rentPayments,
   tenants,
 } from '@locagest/db/schema'
+import { and, eq, isNotNull, isNull } from 'drizzle-orm'
 import { formatCurrency, generateId } from '../lib/utils.ts'
 import { sendNotification } from './notifications.ts'
 

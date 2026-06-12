@@ -28,7 +28,7 @@ const gotifyConfigSchema = z.object({
   priority: z.number().optional(),
 })
 
-const emailConfigSchema = z.object({
+export const emailConfigSchema = z.object({
   host: z.string().min(1, 'Hôte SMTP requis'),
   port: z.number().int().optional(),
   secure: z.boolean().optional(),

@@ -24,6 +24,7 @@ import { irlRoutes } from './routes/irl.ts'
 import { latePaymentRoutes } from './routes/late-payments.ts'
 import { leaseRoutes } from './routes/leases.ts'
 import { legalRoutes } from './routes/legal.ts'
+import { letterRoutes } from './routes/letters.ts'
 import { notificationRoutes } from './routes/notifications.ts'
 import { ownersRoutes } from './routes/owners.ts'
 import { propertiesRoutes } from './routes/properties.ts'
@@ -84,6 +85,7 @@ app.route('/api/v1/backup', backupRoutes)
 app.route('/api/v1/dashboard', dashboardRoutes)
 app.route('/api/v1/irl', irlRoutes)
 app.route('/api/v1/late-payments', latePaymentRoutes)
+app.route('/api/v1/letters', letterRoutes)
 app.route('/api/v1/scheduler', schedulerRoutes)
 
 async function start(): Promise<void> {
