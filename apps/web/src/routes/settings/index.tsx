@@ -7,13 +7,19 @@ import {
 } from '@locagest/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  Bell,
   Brain,
   Download,
   HardDrive,
+  Mail,
+  MessageSquare,
+  Plus,
   RefreshCw,
   RotateCcw,
+  Send,
   Settings as SettingsIcon,
   Trash2,
+  Webhook,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { type SubmitHandler, useForm } from 'react-hook-form'
@@ -21,7 +27,7 @@ import { z } from 'zod'
 import { api } from '../../lib/api-client.ts'
 import { unwrap } from '../../lib/unwrap.ts'
 
-type Tab = 'ai' | 'backup'
+type Tab = 'ai' | 'notifications' | 'backup'
 
 interface LlmSettingsResponse {
   provider: LlmProvider
@@ -73,9 +79,19 @@ export function SettingsPage(): React.ReactElement {
           <HardDrive className="w-4 h-4" />
           Sauvegardes
         </button>
+        <button
+          type="button"
+          role="tab"
+          className={`tab gap-2 ${activeTab === 'notifications' ? 'tab-active' : ''}`}
+          onClick={() => setActiveTab('notifications')}
+        >
+          <Bell className="w-4 h-4" />
+          Notifications
+        </button>
       </div>
 
       {activeTab === 'ai' && <AiSettingsTab />}
+      {activeTab === 'notifications' && <NotificationsTab />}
       {activeTab === 'backup' && <BackupTab />}
     </div>
   )
@@ -414,6 +430,439 @@ function AiSettingsTab(): React.ReactElement {
             </button>
           </div>
         </form>
+      </div>
+    </div>
+  )
+}
+
+type NotifChannel = 'email' | 'ntfy' | 'gotify' | 'webhook'
+
+interface NotifChannelConfig {
+  id: string
+  channel: NotifChannel
+  enabled: boolean
+  config: Record<string, unknown>
+}
+
+interface NotifLog {
+  id: string
+  channel: string
+  type: string
+  title: string
+  message: string
+  recipient: string
+  status: 'sent' | 'failed' | 'pending'
+  sentAt: string
+}
+
+const CHANNEL_LABELS: Record<NotifChannel, string> = {
+  email: 'Email (SMTP)',
+  ntfy: 'ntfy.sh',
+  gotify: 'Gotify',
+  webhook: 'Webhook',
+}
+
+const CHANNEL_ICONS: Record<NotifChannel, React.ReactNode> = {
+  email: <Mail className="w-4 h-4" />,
+  ntfy: <Bell className="w-4 h-4" />,
+  gotify: <MessageSquare className="w-4 h-4" />,
+  webhook: <Webhook className="w-4 h-4" />,
+}
+
+const CHANNEL_FIELDS: Record<NotifChannel, { key: string; label: string; type: string; placeholder: string; required: boolean }[]> = {
+  email: [
+    { key: 'host', label: 'Hôte SMTP', type: 'text', placeholder: 'smtp.example.com', required: true },
+    { key: 'port', label: 'Port', type: 'number', placeholder: '587', required: false },
+    { key: 'secure', label: 'SSL/TLS', type: 'checkbox', placeholder: '', required: false },
+    { key: 'user', label: 'Utilisateur', type: 'text', placeholder: 'user@example.com', required: true },
+    { key: 'pass', label: 'Mot de passe', type: 'password', placeholder: '••••••••', required: true },
+    { key: 'from', label: 'Adresse expéditeur', type: 'text', placeholder: 'locagest@example.com', required: true },
+  ],
+  ntfy: [
+    { key: 'url', label: 'URL du serveur', type: 'text', placeholder: 'https://ntfy.sh', required: true },
+    { key: 'topic', label: 'Topic', type: 'text', placeholder: 'locagest-alerts', required: true },
+    { key: 'token', label: 'Token (optionnel)', type: 'password', placeholder: '••••••••', required: false },
+    { key: 'priority', label: 'Priorité', type: 'text', placeholder: 'default', required: false },
+  ],
+  gotify: [
+    { key: 'url', label: 'URL du serveur', type: 'text', placeholder: 'https://gotify.example.com', required: true },
+    { key: 'token', label: 'Token d\'application', type: 'password', placeholder: '••••••••', required: true },
+    { key: 'priority', label: 'Priorité', type: 'number', placeholder: '5', required: false },
+  ],
+  webhook: [
+    { key: 'url', label: 'URL du webhook', type: 'url', placeholder: 'https://hooks.example.com/...', required: true },
+    { key: 'secret', label: 'Secret (optionnel)', type: 'password', placeholder: '••••••••', required: false },
+  ],
+}
+
+function NotificationsTab(): React.ReactElement {
+  const queryClient = useQueryClient()
+  const [editingChannel, setEditingChannel] = useState<NotifChannel | null>(null)
+  const [editingConfigId, setEditingConfigId] = useState<string | null>(null)
+  const [success, setSuccess] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const configsQuery = useQuery({
+    queryKey: ['notification-configs'],
+    queryFn: () => unwrap(api.get<NotifChannelConfig[]>('/api/v1/notifications/config')),
+  })
+
+  const logsQuery = useQuery({
+    queryKey: ['notification-logs'],
+    queryFn: () => unwrap(api.get<NotifLog[]>('/api/v1/notifications/logs?limit=10')),
+  })
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) =>
+      unwrap(api.delete<{ deleted: true }>(`/api/v1/notifications/config/${id}`)),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notification-configs'] })
+      setSuccess('Canal supprimé')
+      setTimeout(() => setSuccess(null), 3000)
+    },
+    onError: (err) => {
+      setError(err instanceof Error ? err.message : 'Erreur lors de la suppression')
+    },
+  })
+
+  const toggleMutation = useMutation({
+    mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) =>
+      unwrap(api.patch<{ ok: true }>(`/api/v1/notifications/config/${id}`, { enabled })),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notification-configs'] })
+    },
+    onError: (err) => {
+      setError(err instanceof Error ? err.message : 'Erreur lors de la mise à jour')
+    },
+  })
+
+  const testMutation = useMutation({
+    mutationFn: (channel: NotifChannel) =>
+      unwrap(api.post<{ sent: true }>('/api/v1/notifications/test', { channel })),
+    onSuccess: () => {
+      setSuccess('Notification de test envoyée')
+      setTimeout(() => setSuccess(null), 3000)
+    },
+    onError: (err) => {
+      setError(err instanceof Error ? err.message : 'Erreur lors du test')
+    },
+  })
+
+  const checkMutation = useMutation({
+    mutationFn: () =>
+      unwrap(api.post<{ rentLate: number; documentExpiry: number; leaseEvents: number }>('/api/v1/notifications/check')),
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['notification-logs'] })
+      setSuccess(`Vérifications : ${data.rentLate} retards, ${data.documentExpiry} documents, ${data.leaseEvents} baux`)
+      setTimeout(() => setSuccess(null), 5000)
+    },
+    onError: (err) => {
+      setError(err instanceof Error ? err.message : 'Erreur lors de la vérification')
+    },
+  })
+
+  const configs = configsQuery.data ?? []
+  const logs = logsQuery.data ?? []
+
+  function startEdit(channel: NotifChannel, existingId?: string): void {
+    setEditingChannel(channel)
+    setEditingConfigId(existingId ?? null)
+  }
+
+  if (editingChannel) {
+    return (
+      <ChannelEditForm
+        channel={editingChannel}
+        configId={editingConfigId}
+        existingConfigs={configs}
+        onBack={() => {
+          setEditingChannel(null)
+          setEditingConfigId(null)
+          queryClient.invalidateQueries({ queryKey: ['notification-configs'] })
+        }}
+      />
+    )
+  }
+
+  return (
+    <div className="space-y-4">
+      {error && (
+        <div className="alert alert-error">
+          <span>{error}</span>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setError(null)}>
+            Fermer
+          </button>
+        </div>
+      )}
+      {success && <div className="alert alert-success"><span>{success}</span></div>}
+
+      <div className="flex justify-between items-center">
+        <div>
+          <h2 className="text-lg font-semibold">Canaux de notification</h2>
+          <p className="text-sm text-base-content/60">Configurez les canaux pour les alertes automatiques</p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            disabled={checkMutation.isPending}
+            onClick={() => checkMutation.mutate()}
+            title="Vérifier les alertes en attente"
+          >
+            {checkMutation.isPending ? <span className="loading loading-spinner loading-sm" /> : <RefreshCw className="w-4 h-4" />}
+            Vérifier
+          </button>
+          <div className="dropdown dropdown-end">
+            <div tabIndex={0} role="button" className="btn btn-primary btn-sm">
+              <Plus className="w-4 h-4" /> Ajouter
+            </div>
+            <ul tabIndex={0} className="dropdown-content menu bg-base-100 rounded-box z-10 w-52 p-2 shadow border border-base-300">
+              {(['email', 'ntfy', 'gotify', 'webhook'] as const).map((ch) => (
+                <li key={ch}>
+                  <button type="button" onClick={() => startEdit(ch)}>
+                    {CHANNEL_ICONS[ch]} {CHANNEL_LABELS[ch]}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      {configsQuery.isLoading ? (
+        <div className="flex justify-center py-8">
+          <span className="loading loading-spinner loading-lg text-primary" />
+        </div>
+      ) : configs.length === 0 ? (
+        <div className="text-center py-12 text-base-content/60">
+          <Bell className="w-12 h-12 mx-auto mb-2 opacity-30" />
+          <p>Aucun canal configuré</p>
+          <p className="text-sm">Ajoutez un canal pour recevoir les alertes</p>
+        </div>
+      ) : (
+        <div className="grid gap-3">
+          {configs.map((cfg) => (
+            <div key={cfg.id} className="card bg-base-100 border border-base-300">
+              <div className="card-body p-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    {CHANNEL_ICONS[cfg.channel]}
+                    <div>
+                      <h3 className="font-semibold">{CHANNEL_LABELS[cfg.channel]}</h3>
+                      <p className="text-xs text-base-content/60">
+                        {cfg.channel === 'email' && (cfg.config['host'] as string ?? '')}
+                        {cfg.channel === 'ntfy' && `${cfg.config['url'] as string ?? ''}/${cfg.config['topic'] as string ?? ''}`}
+                        {cfg.channel === 'gotify' && (cfg.config['url'] as string ?? '')}
+                        {cfg.channel === 'webhook' && (cfg.config['url'] as string ?? '')}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      className="toggle toggle-primary toggle-sm"
+                      checked={cfg.enabled}
+                      onChange={() => toggleMutation.mutate({ id: cfg.id, enabled: !cfg.enabled })}
+                      aria-label={`Activer ${CHANNEL_LABELS[cfg.channel]}`}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-xs"
+                      title="Tester"
+                      disabled={!cfg.enabled || testMutation.isPending}
+                      onClick={() => testMutation.mutate(cfg.channel)}
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-xs"
+                      title="Modifier"
+                      onClick={() => startEdit(cfg.channel, cfg.id)}
+                    >
+                      <SettingsIcon className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-xs text-error"
+                      title="Supprimer"
+                      onClick={() => deleteMutation.mutate(cfg.id)}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="divider" />
+
+      <div>
+        <h3 className="text-lg font-semibold mb-2">Dernières notifications</h3>
+        {logsQuery.isLoading ? (
+          <div className="flex justify-center py-4">
+            <span className="loading loading-spinner loading-sm text-primary" />
+          </div>
+        ) : logs.length === 0 ? (
+          <p className="text-sm text-base-content/60 text-center py-4">Aucune notification envoyée</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="table table-sm">
+              <thead>
+                <tr>
+                  <th>Canal</th>
+                  <th>Titre</th>
+                  <th>Statut</th>
+                  <th>Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                {logs.map((log) => (
+                  <tr key={log.id}>
+                    <td><span className="badge badge-sm badge-outline">{log.channel}</span></td>
+                    <td className="text-sm">{log.title}</td>
+                    <td>
+                      <span className={`badge badge-sm ${log.status === 'sent' ? 'badge-success' : 'badge-error'}`}>
+                        {log.status === 'sent' ? 'Envoyé' : 'Échoué'}
+                      </span>
+                    </td>
+                    <td className="text-xs text-base-content/60">
+                      {new Date(log.sentAt).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function ChannelEditForm({
+  channel,
+  configId,
+  existingConfigs,
+  onBack,
+}: {
+  channel: NotifChannel
+  configId: string | null
+  existingConfigs: NotifChannelConfig[]
+  onBack: () => void
+}): React.ReactElement {
+  const queryClient = useQueryClient()
+  const [error, setError] = useState<string | null>(null)
+
+  const existing = configId ? existingConfigs.find((c) => c.id === configId) : null
+  const fields = CHANNEL_FIELDS[channel]
+
+  const defaultValues: Record<string, string> = {}
+  for (const f of fields) {
+    if (f.type === 'checkbox') {
+      defaultValues[f.key] = existing ? String(existing.config[f.key] ?? '') : ''
+    } else {
+      defaultValues[f.key] = existing ? String(existing.config[f.key] ?? '') : ''
+    }
+  }
+
+  const [formValues, setFormValues] = useState(defaultValues)
+
+  const saveMutation = useMutation({
+    mutationFn: async () => {
+      const config: Record<string, unknown> = {}
+      for (const f of fields) {
+        const val = formValues[f.key]
+        if (f.type === 'number' && val) {
+          config[f.key] = Number(val)
+        } else if (f.type === 'checkbox') {
+          config[f.key] = val === 'on'
+        } else {
+          config[f.key] = val
+        }
+      }
+
+      if (configId) {
+        return unwrap(api.patch<{ ok: true }>(`/api/v1/notifications/config/${configId}`, { config }))
+      }
+      return unwrap(api.post<NotifChannelConfig>('/api/v1/notifications/config', {
+        channel,
+        enabled: existing?.enabled ?? false,
+        config,
+      }))
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notification-configs'] })
+      onBack()
+    },
+    onError: (err) => {
+      setError(err instanceof Error ? err.message : 'Erreur lors de l\'enregistrement')
+    },
+  })
+
+  return (
+    <div className="card bg-base-100 border border-base-300">
+      <div className="card-body">
+        <div className="flex items-center gap-2 mb-4">
+          {CHANNEL_ICONS[channel]}
+          <h2 className="card-title">{configId ? 'Modifier' : 'Configurer'} {CHANNEL_LABELS[channel]}</h2>
+        </div>
+
+        {error && (
+          <div className="alert alert-error mb-4">
+            <span>{error}</span>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setError(null)}>Fermer</button>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {fields.map((f) => (
+            <div key={f.key} className={`form-control ${f.type === 'checkbox' ? 'flex-row items-center gap-3' : ''}`}>
+              {f.type === 'checkbox' ? (
+                <>
+                  <input
+                    type="checkbox"
+                    className="checkbox checkbox-sm checkbox-primary"
+                    defaultChecked={existing ? Boolean(existing.config[f.key]) : false}
+                    onChange={(e) => setFormValues((prev) => ({ ...prev, [f.key]: e.target.checked ? 'on' : '' }))}
+                  />
+                  <span className="label-text">{f.label}</span>
+                </>
+              ) : (
+                <>
+                  <label className="label">
+                    <span className="label-text">{f.label}{f.required && <span className="text-error"> *</span>}</span>
+                  </label>
+                  <input
+                    type={f.type}
+                    className="input input-bordered w-full"
+                    placeholder={f.placeholder}
+                    value={formValues[f.key] ?? ''}
+                    onChange={(e) => setFormValues((prev) => ({ ...prev, [f.key]: e.target.value }))}
+                  />
+                </>
+              )}
+            </div>
+          ))}
+        </div>
+
+        <div className="flex justify-end gap-2 mt-6">
+          <button type="button" className="btn btn-ghost" onClick={onBack}>
+            Annuler
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={saveMutation.isPending}
+            onClick={() => saveMutation.mutate()}
+          >
+            {saveMutation.isPending && <span className="loading loading-spinner loading-sm" />}
+            Enregistrer
+          </button>
+        </div>
       </div>
     </div>
   )
