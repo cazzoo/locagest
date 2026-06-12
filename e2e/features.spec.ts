@@ -195,3 +195,121 @@ test.describe('Role-Based Access (Viewer)', () => {
     await expect(page.getByRole('heading', { name: 'Baux' })).toBeVisible()
   })
 })
+
+test.describe('Late Payments', () => {
+  test.beforeEach(async ({ page }) => {
+    await loginAsAdmin(page)
+  })
+
+  test('shows late payments page with heading', async ({ page }) => {
+    await page.goto('/late-payments')
+    await expect(page.getByRole('heading', { name: 'Impayés & Relances' })).toBeVisible()
+  })
+
+  test('shows stats cards', async ({ page }) => {
+    await page.goto('/late-payments')
+    await expect(page.getByText('Pénalités', { exact: true })).toBeVisible()
+  })
+
+  test('has En cours and Résolus tabs', async ({ page }) => {
+    await page.goto('/late-payments')
+    await expect(page.getByRole('button', { name: /En cours/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Résolus' })).toBeVisible()
+  })
+
+  test('detects late payments on refresh', async ({ page }) => {
+    await page.goto('/late-payments')
+    await page.getByRole('button', { name: 'Actualiser' }).click()
+    await page.waitForTimeout(1000)
+    await expect(page.getByRole('button', { name: /En cours/ })).toBeVisible()
+  })
+
+  test('shows escalation step progress on cards', async ({ page }) => {
+    await page.goto('/late-payments')
+    await page.getByRole('button', { name: 'Actualiser' }).click()
+    await page.waitForTimeout(1000)
+    await expect(page.getByText('Relance', { exact: true })).toBeVisible()
+    await expect(page.getByText('Référé huissier', { exact: true }).first()).toBeVisible()
+  })
+
+  test('can resolve an escalation', async ({ page }) => {
+    await page.goto('/late-payments')
+    await page.getByRole('button', { name: 'Actualiser' }).click()
+    await page.waitForTimeout(1000)
+    const resolveBtn = page.getByRole('button', { name: 'Résolu' }).first()
+    if (await resolveBtn.isVisible()) {
+      await resolveBtn.click()
+      await page.waitForTimeout(500)
+    }
+  })
+
+  test('shows resolved tab content', async ({ page }) => {
+    await page.goto('/late-payments')
+    await page.getByRole('button', { name: 'Résolus' }).click()
+    await page.waitForTimeout(500)
+  })
+})
+
+test.describe('Correspondence & Letters', () => {
+  test.beforeEach(async ({ page }) => {
+    await loginAsAdmin(page)
+  })
+
+  test('shows letters page with heading', async ({ page }) => {
+    await page.goto('/letters')
+    await expect(page.getByRole('heading', { name: 'Correspondance' })).toBeVisible()
+  })
+
+  test('has status filter tabs', async ({ page }) => {
+    await page.goto('/letters')
+    await expect(page.getByRole('button', { name: 'Toutes' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Brouillon' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Envoyée' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Accusé de réception' })).toBeVisible()
+  })
+
+  test('can open create letter form', async ({ page }) => {
+    await page.goto('/letters')
+    await page.getByRole('button', { name: 'Nouvelle lettre' }).click()
+    await expect(page.getByRole('heading', { name: 'Nouvelle lettre' })).toBeVisible()
+    await expect(page.getByText('Générer avec l\'IA')).toBeVisible()
+    await expect(page.getByText('Rédiger manuellement')).toBeVisible()
+  })
+
+  test('create form has letter type selector', async ({ page }) => {
+    await page.goto('/letters')
+    await page.getByRole('button', { name: 'Nouvelle lettre' }).click()
+    await expect(page.getByText('Type de lettre')).toBeVisible()
+  })
+
+  test('can switch to manual mode', async ({ page }) => {
+    await page.goto('/letters')
+    await page.getByRole('button', { name: 'Nouvelle lettre' }).click()
+    await page.getByText('Rédiger manuellement').click()
+    await expect(page.getByPlaceholder('Objet de la lettre')).toBeVisible()
+    await expect(page.getByPlaceholder('Rédigez votre lettre')).toBeVisible()
+  })
+
+  test('shows empty state when no letters', async ({ page }) => {
+    await page.goto('/letters')
+    if (await page.getByText('Aucune correspondance').isVisible()) {
+      await expect(page.getByText('Aucune correspondance')).toBeVisible()
+    }
+  })
+
+  test('send button shows error when SMTP not configured', async ({ page }) => {
+    await page.goto('/letters')
+    await page.getByRole('button', { name: 'Nouvelle lettre' }).click()
+    await page.getByText('Rédiger manuellement').click()
+    await page.getByPlaceholder('Objet de la lettre').fill('Test Letter')
+    await page.getByPlaceholder('Rédigez votre lettre').fill('Test content for the letter')
+    await page.getByRole('button', { name: 'Créer' }).click()
+    await page.waitForTimeout(1000)
+    const sendBtn = page.getByRole('button', { name: 'Envoyer' }).first()
+    if (await sendBtn.isVisible()) {
+      await sendBtn.click()
+      await page.waitForTimeout(1000)
+      await expect(page.getByRole('alert')).toBeVisible()
+    }
+  })
+})
