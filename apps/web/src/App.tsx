@@ -16,6 +16,7 @@ import LatePaymentsPage from './routes/late-payments/index.tsx'
 import { LeaseDetailPage } from './routes/leases/$id.tsx'
 import { LeaseListPage } from './routes/leases/index.tsx'
 import { LegalUpdatesPage } from './routes/legal/index.tsx'
+import LettersPage from './routes/letters/index.tsx'
 import { NotificationPage } from './routes/notifications/index.tsx'
 import { OwnerDetailPage } from './routes/owners/$id.tsx'
 import { OwnerListPage } from './routes/owners/index.tsx'
@@ -58,6 +59,7 @@ export function App(): React.ReactElement {
                 <Route path="leases/:id" element={<LeaseDetailPage />} />
                 <Route path="rent" element={<RentDashboardPage />} />
                 <Route path="late-payments" element={<LatePaymentsPage />} />
+                <Route path="letters" element={<LettersPage />} />
                 <Route path="irl" element={<IrlPage />} />
                 <Route path="charges" element={<ChargeListPage />} />
                 <Route path="regularisation" element={<RegularisationPage />} />

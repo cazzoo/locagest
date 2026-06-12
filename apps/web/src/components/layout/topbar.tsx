@@ -11,6 +11,7 @@ const ROUTE_LABELS: Record<string, string> = {
   '/leases': 'Baux',
   '/rent': 'Loyers',
   '/late-payments': 'Impayés & Relances',
+  '/letters': 'Correspondance',
   '/irl': 'IRL / Révisions',
   '/charges': 'Charges',
   '/documents': 'Documents',
