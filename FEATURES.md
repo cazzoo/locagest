@@ -535,18 +535,22 @@ Info, Minor, Major, Critical
 
 ## Dashboard Calendar View
 
-### Monthly Calendar
-- Integrated into the dashboard home page below stats cards
-- Monthly grid view with day cells showing events
-- Event types (color-coded):
-  - **Début bail** (blue): lease start dates
-  - **Fin bail** (orange): lease end dates
-  - **Loyer** (green): rent due dates (5th of each month)
-  - **Expiration** (red): document expiry dates
-- Month navigation (previous/next arrows)
-- Today highlighted with primary color circle
-- Events truncated with "+N autres" overflow indicator
-- API: `GET /dashboard/calendar?start=&end=`
+### Calendar Tabs (3 views)
+- **Month view** (default): Full monthly grid with day cells showing events, today highlighted, "+N autres" overflow
+- **Year view**: 12 mini-month grids (Jan-Dec) with colored dot indicators for events, year navigation
+- **Upcoming Events view**: Chronological list split into "À venir" (future) and "Passés" (past, dimmed), year navigation
+
+### Event Types (color-coded)
+- **Début bail** (blue/info): lease start dates
+- **Fin bail** (orange/warning): lease end dates
+- **Loyer** (green/success): rent due dates (5th of each month)
+- **Expiration** (red/error): document expiry dates
+
+### Calendar Navigation
+- Previous/next arrows adapt to current view (month vs year navigation)
+- Period label: "Juin 2026" (month), "2026" (year/upcoming)
+- Legend bar at bottom shows all event types with color indicators
+- API: `GET /dashboard/calendar?start=&end=` supports arbitrary date ranges
 
 ---
 
@@ -581,3 +585,49 @@ Info, Minor, Major, Critical
 
 ### Human-Readable References in Seed
 - All 7 leases have leaseRef: BAIL-2023-001, BAIL-2023-002, BAIL-2024-001 through BAIL-2024-005
+
+---
+
+## E2E Test Suite
+
+### Setup
+- Playwright with Chromium browser
+- Config: `playwright.config.ts` at repo root
+- Auto-starts dev server (`pnpm dev`) before tests
+- Scripts: `pnpm e2e` (headless), `pnpm e2e:ui` (interactive)
+
+### Test Coverage (92 tests across 6 spec files)
+- **Authentication** (`e2e/auth.spec.ts`): 8 tests
+  - Login form visibility for unauthenticated users
+  - Dev quick-login buttons (3 roles: admin, manager, viewer)
+  - Email/password form login
+  - Invalid credentials error display
+  - Logout via avatar dropdown
+- **CRUD** (`e2e/crud.spec.ts`): 11 tests
+  - Owners: list, creation modal, detail view
+  - Properties: list, creation modal, detail view
+  - Tenants: list, creation modal, detail view
+  - Leases: list, detail view
+- **Financial** (`e2e/financial.spec.ts`): 16 tests
+  - Rent dashboard: stats cards, filters (lease/year/month/status), payments table, generate monthly modal, record payment (Pointer), quittance download
+  - IRL: history tab with INSEE data, fetch button, revisions tab
+  - Charges: list, filters (property/category), creation modal, table rendering
+  - Régularisation: page rendering, year selector, regularisable leases
+- **Documents & Inventories** (`e2e/documents-inventories.spec.ts`): 13 tests
+  - Documents: list, status/category filters, upload modal, import IA modal
+  - Inventories: list, filters (lease/type/status), creation modal, detail view
+- **Features** (`e2e/features.spec.ts`): 23 tests
+  - Reports: overview tab, per-property breakdown, per-owner breakdown
+  - Tax assistant: page rendering, owner tax summaries
+  - Bilan comptable: page rendering, owner selector
+  - Legal updates: page rendering, source refresh, seed data listing
+  - Settings: AI tab (LLM config), backup tab
+  - User management: list with roles, create button, expand linked owners
+  - Role-based access: viewer read-only pages, viewer cannot create owners
+- **Navigation** (`e2e/navigation.spec.ts`): 21 tests
+  - Rent dashboard and charges page rendering
+  - Dashboard: heading, stats cards, calendar tabs (Month/Year/Events), navigation arrows, legend
+  - Direct navigation to 8 routes
+  - Sidebar link navigation between pages
+  - Global search input interaction
+  - Settings and Documents page rendering
