@@ -637,3 +637,39 @@ Info, Minor, Major, Critical
   - Sidebar link navigation between pages
   - Global search input interaction
   - Settings and Documents page rendering
+
+## Late Payment Escalation Workflow
+
+Dedicated `/late-payments` page tracking overdue rent with an automated 3-step escalation chain.
+
+### Escalation Steps
+1. **Relance (Reminder)** — Payment overdue +5 days. Friendly but firm reminder to pay within 8 days.
+2. **Mise en demeure (Formal notice)** — Payment overdue +15 days. Registered letter citing Articles 7 a) and b) of the July 6, 1989 law.
+3. **Référé huissier (Bailiff referral)** — Payment overdue +30 days. Alert for huissier referral.
+
+### Backend
+- **DB table**: `late_payment_escalations` with status tracking per overdue payment
+- **Service** (`services/late-payment-escalation.ts`):
+  - `refreshEscalations()` — Detect late payments, create escalation records, update days overdue / amounts / step
+  - `advanceEscalation()` — Manually push an escalation to the next step
+  - `resolveEscalation()` — Mark as resolved (payment received)
+  - `getEscalationStats()` — Aggregate totals: amount owed, penalties, count by step
+- **API routes** (`routes/late-payments.ts`):
+  - `GET /api/v1/late-payments` — Active escalations with stats
+  - `GET /api/v1/late-payments/resolved` — Resolved escalations
+  - `POST /api/v1/late-payments/refresh` — Detect + update escalations
+  - `POST /api/v1/late-payments/:id/advance` — Advance to next step
+  - `POST /api/v1/late-payments/:id/resolve` — Mark as resolved
+  - `GET /api/v1/late-payments/thresholds` — Escalation day thresholds
+- **Scheduler**: `refreshEscalations()` runs daily with other scheduled checks
+
+### Frontend
+- Stats cards: total owed, penalties, count by escalation step
+- "En cours" / "Résolus" tabs
+- Escalation cards with:
+  - Property name, tenant name, period
+  - Color-coded border by step severity (warning → error)
+  - Amount owed + penalties
+  - Step progress indicator (checkmarks for completed steps, arrow for current)
+  - "Passer à [next step]" and "Résolu" action buttons
+- Sidebar nav: "Impayés" (AlertTriangle icon) after "Loyers"

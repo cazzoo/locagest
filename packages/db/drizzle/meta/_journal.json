@@ -43,6 +43,13 @@
       "when": 1781210000000,
       "tag": "0005_tax_proposals",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1781290000000,
+      "tag": "0006_late_payment_escalations",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,7 @@
 import { detectExpiringDocuments } from './documents.ts'
 import { fetchIrlFromInsee, syncIrlToDb } from './irl-fetcher.ts'
 import { checkAndNotifyRentRevisions } from './irl-revision.ts'
+import { refreshEscalations } from './late-payment-escalation.ts'
 import { runAllChecks } from './notifications.ts'
 import { getSetting, setSetting } from './settings.ts'
 
@@ -17,14 +18,16 @@ export interface SchedulerResult {
   rentRevisions: number
   documentsMarkedExpired: number
   irlSynced: number
+  latePaymentEscalations: { detected: number; updated: number }
 }
 
 export async function runScheduledChecks(): Promise<SchedulerResult> {
-  const [notifs, revisions, expiredDocs, irlSynced] = await Promise.all([
+  const [notifs, revisions, expiredDocs, irlSynced, escalationResult] = await Promise.all([
     runAllChecks(),
     safeRun(checkAndNotifyRentRevisions),
     safeRun(() => detectExpiringDocuments()),
     safeRun(syncIrlFromInsee),
+    safeRun(refreshEscalations),
   ])
 
   const result: SchedulerResult = {
@@ -34,6 +37,9 @@ export async function runScheduledChecks(): Promise<SchedulerResult> {
     rentRevisions: revisions,
     documentsMarkedExpired: expiredDocs.length ?? 0,
     irlSynced,
+    latePaymentEscalations: (escalationResult as
+      | { detected: number; updated: number }
+      | number) ?? { detected: 0, updated: 0 },
   }
 
   await setSetting(SCHEDULER_KEY, new Date().toISOString())

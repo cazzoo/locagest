@@ -1,4 +1,5 @@
 import {
+  AlertTriangle,
   BarChart3,
   BookOpen,
   Brain,
@@ -24,6 +25,7 @@ const NAV_ITEMS = [
   { to: '/tenants', label: 'Locataires', icon: UserCircle },
   { to: '/leases', label: 'Baux', icon: FileText },
   { to: '/rent', label: 'Loyers', icon: Receipt },
+  { to: '/late-payments', label: 'Impayés', icon: AlertTriangle },
   { to: '/irl', label: 'IRL / Révisions', icon: TrendingUp },
   { to: '/charges', label: 'Charges', icon: FileSpreadsheet },
   { to: '/regularisation', label: 'Régularisation', icon: Calculator },
@@ -51,7 +53,9 @@ export function Sidebar(): React.ReactElement {
           <li key={item.to}>
             <NavLink
               to={item.to}
-              className={({ isActive }) => `flex items-center gap-3 ${isActive ? 'active' : ''}`}
+              className={({ isActive }) =>
+                `flex items-center gap-3 ${isActive ? 'active bg-primary/10 text-primary font-semibold border-l-2 border-primary' : ''}`
+              }
               end={item.to === '/'}
             >
               <item.icon className="w-4 h-4" />

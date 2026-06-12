@@ -791,3 +791,46 @@ export const taxProposals = sqliteTable(
     index('idx_tax_proposals_owner').on(table.ownerId),
   ],
 )
+
+// === LATE PAYMENT ESCALATION ===
+
+export type EscalationStep = 'reminder' | 'formal_notice' | 'huissier_referral'
+
+export const latePaymentEscalations = sqliteTable(
+  'late_payment_escalations',
+  {
+    id: text('id').primaryKey(),
+    paymentId: text('payment_id')
+      .notNull()
+      .references(() => rentPayments.id, { onDelete: 'cascade' }),
+    leaseId: text('lease_id')
+      .notNull()
+      .references(() => leases.id, { onDelete: 'cascade' }),
+    currentStep: text('current_step', {
+      enum: ['reminder', 'formal_notice', 'huissier_referral'],
+    })
+      .notNull()
+      .default('reminder'),
+    daysOverdue: integer('days_overdue').notNull().default(0),
+    /** Stored as cents */
+    amountOwed: integer('amount_owed').notNull().default(0),
+    /** Stored as cents */
+    lateFeeAccrued: integer('late_fee_accrued').notNull().default(0),
+    reminderSentAt: integer('reminder_sent_at', { mode: 'timestamp' }),
+    formalNoticeSentAt: integer('formal_notice_sent_at', { mode: 'timestamp' }),
+    huissierReferredAt: integer('huissier_referred_at', { mode: 'timestamp' }),
+    resolvedAt: integer('resolved_at', { mode: 'timestamp' }),
+    notes: text('notes'),
+    createdAt: integer('created_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    updatedAt: integer('updated_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [
+    index('idx_late_esc_payment').on(table.paymentId),
+    index('idx_late_esc_lease').on(table.leaseId),
+    index('idx_late_esc_step').on(table.currentStep),
+  ],
+)

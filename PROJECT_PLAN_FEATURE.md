@@ -7,7 +7,6 @@
 
 ### High Priority
 - **Correspondence & Letter Center** — Dedicated `/letters` page to manage all tenant/owner correspondence. Build on existing `draftLetter()` AI service but add: template library (relance, mise en demeure, congé, quittance, attestation, etc.), per-letter status tracking (draft → sent → acknowledged), PDF generation, send history per tenant/lease, template variables auto-filled from lease/tenant/owner data, direct email sending via configured SMTP
-- **Automated Late Payment Workflow** — Configurable escalation chain: payment overdue +5 days → auto-send relance (email/push), +15 days → generate mise en demeure PDF, +30 days → alert for huissier referral. Each step tracked with timestamp and status. Integrates with notification system and letter center
 
 ### Medium Priority
 - **Multi-tenant Email** — Send emails directly to tenants (rent reminders, document requests, lease notices) with templates, email history per tenant, reply tracking
@@ -54,6 +53,7 @@
 - **Reporting & Tax** — Annual income/charge reports per property, owner distribution reports, CSV export, dashboard KPIs, fiscal year management
 - **AI Tax Assistant** — Tax regime auto-detection (micro-foncier, réel, SCI), deduction optimization, per-owner net taxable breakdown with SCI member distributions, LLM-powered tax guidance via AI assistant, missing deduction alerts, regime comparison with savings calculation
 - **Hardened Tax Assistant** — Card-based proposal layout with color-coded priority borders, persistent proposals in DB with status tracking (active/snoozed/ignored/approved), snooze to future fiscal year, permanent ignore with restore capability, tabbed view (Active/Reportées/Ignorées), actionable proposals with action type/payload for one-click approval
+- **Automated Late Payment Workflow** — Configurable 3-step escalation chain (Relance +5j, Mise en demeure +15j, Référé huissier +30j) tracked in `late_payment_escalations` DB table. `/late-payments` page with stats cards, active/resolved tabs, step progress indicators, advance/resolve actions. Integrated with daily scheduler and notification system
 - **Bilan Comptable** — Annual accounting reports per owner/SCI: compte de résultat (produits/charges), bilan simplifié (actif/passif), SCI member répartition, per-property detail, PDF export, AI integration via `get_bilan_comptable` tool
 - **Dashboard** — Stats cards, financial overview, alerts (overdue rent, expiring docs, upcoming lease ends), recent activity
 - **Global Search** — Search across all entity types from topbar
