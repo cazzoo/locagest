@@ -883,3 +883,27 @@ export const letters = sqliteTable(
     index('idx_letters_lease').on(table.leaseId),
   ],
 )
+
+export const depositDeductions = sqliteTable(
+  'deposit_deductions',
+  {
+    id: text('id').primaryKey(),
+    leaseId: text('lease_id')
+      .notNull()
+      .references(() => leases.id, { onDelete: 'cascade' }),
+    category: text('category', {
+      enum: ['repair', 'cleaning', 'unpaid_rent', 'unpaid_charges', 'damage', 'other'],
+    }).notNull(),
+    description: text('description').notNull(),
+    amount: integer('amount').notNull(),
+    inventoryItemId: text('inventory_item_id').references(() => inventoryItems.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: integer('created_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [
+    index('idx_deposit_deductions_lease').on(table.leaseId),
+  ],
+)
