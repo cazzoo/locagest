@@ -1,5 +1,16 @@
 import { useQuery } from '@tanstack/react-query'
-import { AlertTriangle, Building2, Calendar, ChevronLeft, ChevronRight, Clock, FileText, List, Receipt, Users } from 'lucide-react'
+import {
+  AlertTriangle,
+  Building2,
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  FileText,
+  List,
+  Receipt,
+  Users,
+} from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../../lib/api-client.ts'
@@ -28,16 +39,34 @@ type CalendarEvent = {
 
 type CalView = 'month' | 'year' | 'upcoming'
 
-const EVENT_STYLES: Record<CalendarEvent['type'], { bg: string; badge: string; label: string; icon: typeof Calendar }> = {
+const EVENT_STYLES: Record<
+  CalendarEvent['type'],
+  { bg: string; badge: string; label: string; icon: typeof Calendar }
+> = {
   lease_start: { bg: 'bg-info/10', badge: 'badge-info', label: 'Début bail', icon: FileText },
   lease_end: { bg: 'bg-warning/10', badge: 'badge-warning', label: 'Fin bail', icon: FileText },
   rent_due: { bg: 'bg-success/10', badge: 'badge-success', label: 'Loyer', icon: Receipt },
-  document_expiry: { bg: 'bg-error/10', badge: 'badge-error', label: 'Expiration', icon: AlertTriangle },
+  document_expiry: {
+    bg: 'bg-error/10',
+    badge: 'badge-error',
+    label: 'Expiration',
+    icon: AlertTriangle,
+  },
 }
 
 const MONTH_NAMES = [
-  'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
-  'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre',
+  'Janvier',
+  'Février',
+  'Mars',
+  'Avril',
+  'Mai',
+  'Juin',
+  'Juillet',
+  'Août',
+  'Septembre',
+  'Octobre',
+  'Novembre',
+  'Décembre',
 ]
 
 const DAY_SHORT = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim']
@@ -63,8 +92,13 @@ export function HomePage(): React.ReactElement {
   }
 
   const d = data ?? {
-    propertiesCount: 0, activeLeases: 0, tenantsCount: 0,
-    monthlyIncome: 0, pendingPayments: 0, latePayments: 0, expiringDocuments: 0,
+    propertiesCount: 0,
+    activeLeases: 0,
+    tenantsCount: 0,
+    monthlyIncome: 0,
+    pendingPayments: 0,
+    latePayments: 0,
+    expiringDocuments: 0,
   }
 
   const fmt = (v: number) => formatCurrency(v)
@@ -76,12 +110,48 @@ export function HomePage(): React.ReactElement {
     to: string
     color: string
   }> = [
-    { label: 'Propriétés', value: String(d.propertiesCount), icon: Building2, to: '/properties', color: 'text-primary' },
-    { label: 'Baux actifs', value: String(d.activeLeases), icon: FileText, to: '/leases', color: 'text-secondary' },
-    { label: 'Locataires', value: String(d.tenantsCount), icon: Users, to: '/tenants', color: 'text-accent' },
-    { label: 'Revenus du mois', value: fmt(d.monthlyIncome), icon: Receipt, to: '/rent', color: 'text-success' },
-    { label: 'Paiements en attente', value: String(d.pendingPayments), icon: Clock, to: '/rent', color: 'text-warning' },
-    { label: 'Retards de paiement', value: String(d.latePayments), icon: AlertTriangle, to: '/rent', color: 'text-error' },
+    {
+      label: 'Propriétés',
+      value: String(d.propertiesCount),
+      icon: Building2,
+      to: '/properties',
+      color: 'text-primary',
+    },
+    {
+      label: 'Baux actifs',
+      value: String(d.activeLeases),
+      icon: FileText,
+      to: '/leases',
+      color: 'text-secondary',
+    },
+    {
+      label: 'Locataires',
+      value: String(d.tenantsCount),
+      icon: Users,
+      to: '/tenants',
+      color: 'text-accent',
+    },
+    {
+      label: 'Revenus du mois',
+      value: fmt(d.monthlyIncome),
+      icon: Receipt,
+      to: '/rent',
+      color: 'text-success',
+    },
+    {
+      label: 'Paiements en attente',
+      value: String(d.pendingPayments),
+      icon: Clock,
+      to: '/rent',
+      color: 'text-warning',
+    },
+    {
+      label: 'Retards de paiement',
+      value: String(d.latePayments),
+      icon: AlertTriangle,
+      to: '/rent',
+      color: 'text-error',
+    },
   ]
 
   return (
@@ -99,7 +169,9 @@ export function HomePage(): React.ReactElement {
             className="card bg-base-100 border border-base-300 hover:shadow-md transition-shadow"
           >
             <div className="card-body flex-row items-center gap-4 p-4">
-              <div className={c.color}><c.icon className="w-8 h-8" /></div>
+              <div className={c.color}>
+                <c.icon className="w-8 h-8" />
+              </div>
               <div>
                 <p className="text-sm text-base-content/60">{c.label}</p>
                 <p className="text-2xl font-bold">{c.value}</p>
@@ -113,7 +185,9 @@ export function HomePage(): React.ReactElement {
         <div className="alert alert-warning">
           <Clock className="w-5 h-5" />
           <span>{d.expiringDocuments} document(s) expirent dans les 30 prochains jours</span>
-          <Link to="/documents" className="btn btn-sm btn-ghost">Voir</Link>
+          <Link to="/documents" className="btn btn-sm btn-ghost">
+            Voir
+          </Link>
         </div>
       )}
 
@@ -149,7 +223,10 @@ function buildEventsByDate(events: CalendarEvent[]): Map<string, CalendarEvent[]
   return map
 }
 
-function buildMonthCells(year: number, month: number): Array<{ day: number | null; dateStr: string }> {
+function buildMonthCells(
+  year: number,
+  month: number,
+): Array<{ day: number | null; dateStr: string }> {
   const firstDay = new Date(year, month, 1)
   const lastDay = new Date(year, month + 1, 0)
   const offset = (firstDay.getDay() + 6) % 7
@@ -189,9 +266,8 @@ function CalendarSection(): React.ReactElement {
     else setViewDate(new Date(year, month + 1, 1))
   }
 
-  const periodLabel = view === 'year' || view === 'upcoming'
-    ? String(year)
-    : `${MONTH_NAMES[month]} ${year}`
+  const periodLabel =
+    view === 'year' || view === 'upcoming' ? String(year) : `${MONTH_NAMES[month]} ${year}`
 
   return (
     <div className="card bg-base-100 border border-base-300">
@@ -251,7 +327,15 @@ function CalendarSection(): React.ReactElement {
   )
 }
 
-function MonthView({ year, month, events }: { year: number; month: number; events: CalendarEvent[] }): React.ReactElement {
+function MonthView({
+  year,
+  month,
+  events,
+}: {
+  year: number
+  month: number
+  events: CalendarEvent[]
+}): React.ReactElement {
   const today = todayStr()
   const byDate = buildEventsByDate(events)
   const cells = buildMonthCells(year, month)
@@ -259,7 +343,10 @@ function MonthView({ year, month, events }: { year: number; month: number; event
   return (
     <div className="grid grid-cols-7 gap-px bg-base-300 rounded-lg overflow-hidden">
       {DAY_SHORT.map((d) => (
-        <div key={d} className="bg-base-200 text-center text-xs font-medium py-1 text-base-content/60">
+        <div
+          key={d}
+          className="bg-base-200 text-center text-xs font-medium py-1 text-base-content/60"
+        >
           {d}
         </div>
       ))}
@@ -289,7 +376,9 @@ function MonthView({ year, month, events }: { year: number; month: number; event
                     </div>
                   ))}
                   {dayEvents.length > 2 && (
-                    <div className="text-[10px] text-base-content/50 px-1">+{dayEvents.length - 2} autres</div>
+                    <div className="text-[10px] text-base-content/50 px-1">
+                      +{dayEvents.length - 2} autres
+                    </div>
                   )}
                 </div>
               </>
@@ -317,7 +406,9 @@ function YearView({ year, events }: { year: number; events: CalendarEvent[] }): 
               <h3 className="text-xs font-semibold text-center mb-1">{name}</h3>
               <div className="grid grid-cols-7 gap-px">
                 {DAY_SHORT.map((d) => (
-                  <div key={d} className="text-center text-[8px] text-base-content/40">{d[0]}</div>
+                  <div key={d} className="text-center text-[8px] text-base-content/40">
+                    {d[0]}
+                  </div>
                 ))}
                 {cells.map((cell, i) => {
                   if (!cell.day) {
@@ -328,7 +419,12 @@ function YearView({ year, events }: { year: number; events: CalendarEvent[] }): 
                   const hasEvents = dayEvts.length > 0
                   let dotColor = 'bg-base-content/30'
                   if (hasEvents) {
-                    const priority = ['document_expiry', 'lease_end', 'rent_due', 'lease_start'] as const
+                    const priority = [
+                      'document_expiry',
+                      'lease_end',
+                      'rent_due',
+                      'lease_start',
+                    ] as const
                     for (const t of priority) {
                       if (dayEvts.some((e) => e.type === t)) {
                         const colors: Record<string, string> = {
@@ -347,13 +443,27 @@ function YearView({ year, events }: { year: number; events: CalendarEvent[] }): 
                     <div
                       key={cell.dateStr}
                       className={`h-4 flex items-center justify-center text-[9px] relative ${isToday ? 'font-bold' : ''}`}
-                      title={hasEvents ? dayEvts.map((e) => `${EVENT_STYLES[e.type].label}: ${e.label}`).join('\n') : undefined}
+                      title={
+                        hasEvents
+                          ? dayEvts
+                              .map((e) => `${EVENT_STYLES[e.type].label}: ${e.label}`)
+                              .join('\n')
+                          : undefined
+                      }
                     >
-                      <span className={isToday ? 'bg-primary text-primary-content rounded-full w-4 h-4 flex items-center justify-center' : 'text-base-content/70'}>
+                      <span
+                        className={
+                          isToday
+                            ? 'bg-primary text-primary-content rounded-full w-4 h-4 flex items-center justify-center'
+                            : 'text-base-content/70'
+                        }
+                      >
                         {cell.day}
                       </span>
                       {hasEvents && !isToday && (
-                        <span className={`absolute bottom-0 w-1 h-1 rounded-full ${dotColor || 'bg-base-content/30'}`} />
+                        <span
+                          className={`absolute bottom-0 w-1 h-1 rounded-full ${dotColor || 'bg-base-content/30'}`}
+                        />
                       )}
                     </div>
                   )
@@ -372,7 +482,13 @@ function YearView({ year, events }: { year: number; events: CalendarEvent[] }): 
   )
 }
 
-function UpcomingView({ events, currentYear }: { events: CalendarEvent[]; currentYear: number }): React.ReactElement {
+function UpcomingView({
+  events,
+  currentYear,
+}: {
+  events: CalendarEvent[]
+  currentYear: number
+}): React.ReactElement {
   const now = new Date()
   const todayDateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 
@@ -410,7 +526,9 @@ function UpcomingView({ events, currentYear }: { events: CalendarEvent[]; curren
 
       {past.length > 0 && (
         <div>
-          <h3 className="text-sm font-semibold mb-3 text-base-content/50">Passés ({past.length})</h3>
+          <h3 className="text-sm font-semibold mb-3 text-base-content/50">
+            Passés ({past.length})
+          </h3>
           <div className="space-y-2 opacity-60">
             {past.map((e) => (
               <UpcomingEventRow key={e.id} event={e} />

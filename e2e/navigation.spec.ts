@@ -57,7 +57,10 @@ test.describe('Dashboard', () => {
   test('switches to events view', async ({ page }) => {
     await page.goto('/')
     await page.getByRole('tab', { name: 'Événements' }).click()
-    await expect(page.getByRole('tab', { name: 'Événements' })).toHaveAttribute('class', /tab-active/)
+    await expect(page.getByRole('tab', { name: 'Événements' })).toHaveAttribute(
+      'class',
+      /tab-active/,
+    )
   })
 
   test('calendar navigation arrows work', async ({ page }) => {

@@ -747,3 +747,47 @@ export const settings = sqliteTable('settings', {
     .notNull()
     .$defaultFn(() => new Date()),
 })
+
+// === TAX PROPOSALS ===
+export const taxProposals = sqliteTable(
+  'tax_proposals',
+  {
+    id: text('id').primaryKey(),
+    year: integer('year').notNull(),
+    ownerId: text('owner_id'),
+    type: text('type', {
+      enum: [
+        'regime_change',
+        'missing_deduction',
+        'charge_category',
+        'sci_optimization',
+        'ai_insight',
+      ],
+    }).notNull(),
+    priority: text('priority', { enum: ['high', 'medium', 'low'] })
+      .notNull()
+      .default('medium'),
+    title: text('title').notNull(),
+    description: text('description').notNull(),
+    potentialSaving: integer('potential_saving').notNull().default(0),
+    status: text('status', { enum: ['active', 'snoozed', 'ignored', 'approved'] })
+      .notNull()
+      .default('active'),
+    snoozedUntilYear: integer('snoozed_until_year'),
+    actionType: text('action_type'),
+    actionPayload: text('action_payload'),
+    dismissedAt: integer('dismissed_at', { mode: 'timestamp' }),
+    dismissedBy: text('dismissed_by'),
+    createdAt: integer('created_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    updatedAt: integer('updated_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [
+    index('idx_tax_proposals_year').on(table.year),
+    index('idx_tax_proposals_status').on(table.status),
+    index('idx_tax_proposals_owner').on(table.ownerId),
+  ],
+)

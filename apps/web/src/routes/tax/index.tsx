@@ -1,12 +1,17 @@
 import type { TaxRegime } from '@locagest/shared'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowRight,
+  Ban,
+  BellOff,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  CircleDot,
+  Clock,
+  Eye,
   Lightbulb,
+  RotateCcw,
+  Sparkles,
   TrendingDown,
 } from 'lucide-react'
 import { useState } from 'react'
@@ -57,14 +62,6 @@ interface OwnerTaxSummary {
   sciMembers?: SciMemberTax[]
 }
 
-interface TaxSuggestion {
-  type: 'regime_change' | 'missing_deduction' | 'charge_category' | 'sci_optimization'
-  priority: 'high' | 'medium' | 'low'
-  message: string
-  details: string
-  potentialSaving: number
-}
-
 interface TaxOptimization {
   year: number
   owners: OwnerTaxSummary[]
@@ -76,50 +73,74 @@ interface TaxOptimization {
     totalOptimizedNet: number
     totalSavings: number
   }
-  suggestions: TaxSuggestion[]
+  suggestions: Array<{
+    type: 'regime_change' | 'missing_deduction' | 'charge_category' | 'sci_optimization'
+    priority: 'high' | 'medium' | 'low'
+    message: string
+    details: string
+    potentialSaving: number
+  }>
 }
 
-const _CHARGE_LABELS: Record<string, string> = {
-  electricity: 'Électricité',
-  gas: 'Gaz',
-  water: 'Eau',
-  internet: 'Internet',
-  insurance: 'Assurance',
-  property_tax: 'Taxe foncière',
-  housing_tax: "Taxe d'habitation",
-  copropriety_fees: 'Charges de copropriété',
-  maintenance: 'Entretien',
-  repair: 'Réparation',
-  management_fees: 'Honoraires de gestion',
-  dpe: 'Diagnostic énergétique',
-  other: 'Autre',
+interface TaxProposal {
+  id: string
+  year: number
+  ownerId: string | null
+  type:
+    | 'regime_change'
+    | 'missing_deduction'
+    | 'charge_category'
+    | 'sci_optimization'
+    | 'ai_insight'
+  priority: 'high' | 'medium' | 'low'
+  title: string
+  description: string
+  potentialSaving: number
+  status: 'active' | 'snoozed' | 'ignored' | 'approved'
+  snoozedUntilYear: number | null
+  actionType: string | null
+  actionPayload: string | null
+  dismissedAt: string | null
+  dismissedBy: string | null
+  createdAt: string
+  updatedAt: string
 }
 
-const SUGGESTION_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+type ProposalTab = 'active' | 'snoozed' | 'ignored'
+
+const PROPOSAL_TYPE_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
   regime_change: TrendingDown,
   missing_deduction: Lightbulb,
   charge_category: Lightbulb,
-  sci_optimization: CircleDot,
+  sci_optimization: Clock,
+  ai_insight: Sparkles,
 }
 
-const PRIORITY_BADGE: Record<string, string> = {
-  high: 'badge-error',
-  medium: 'badge-warning',
-  low: 'badge-ghost',
+const PRIORITY_CONFIG: Record<string, { badge: string; label: string; border: string }> = {
+  high: { badge: 'badge-error', label: 'Prioritaire', border: 'border-l-error' },
+  medium: { badge: 'badge-warning', label: 'Suggestion', border: 'border-l-warning' },
+  low: { badge: 'badge-ghost', label: 'Info', border: 'border-l-info' },
 }
 
 export function TaxAssistantPage(): React.ReactElement {
   const [year, setYear] = useState(new Date().getFullYear() - 1)
+  const [proposalTab, setProposalTab] = useState<ProposalTab>('active')
   const [expandedOwner, setExpandedOwner] = useState<string | null>(null)
 
   const availableYears = Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - i)
 
-  const query = useQuery({
+  const optimizationQuery = useQuery({
     queryKey: ['tax-optimization', year],
     queryFn: () => unwrap(api.get<TaxOptimization>(`/api/v1/tax/optimization?year=${year}`)),
   })
 
-  const data = query.data
+  const proposalsQuery = useQuery({
+    queryKey: ['tax-proposals', year, proposalTab],
+    queryFn: () =>
+      unwrap(api.get<TaxProposal[]>(`/api/v1/tax/proposals?year=${year}&status=${proposalTab}`)),
+  })
+
+  const data = optimizationQuery.data
 
   return (
     <div className="space-y-6">
@@ -143,13 +164,13 @@ export function TaxAssistantPage(): React.ReactElement {
         </select>
       </header>
 
-      {query.isLoading && (
+      {optimizationQuery.isLoading && (
         <div className="flex justify-center py-16">
           <span className="loading loading-spinner loading-lg text-primary" />
         </div>
       )}
 
-      {query.isError && (
+      {optimizationQuery.isError && (
         <div className="alert alert-error">
           <span>Erreur lors du chargement des données fiscales</span>
         </div>
@@ -159,19 +180,12 @@ export function TaxAssistantPage(): React.ReactElement {
         <>
           <TaxSummaryCards totals={data.totals} />
 
-          {data.suggestions.length > 0 && (
-            <div>
-              <h2 className="font-semibold text-lg mb-3 flex items-center gap-2">
-                <Lightbulb className="w-5 h-5 text-warning" />
-                Recommandations
-              </h2>
-              <div className="space-y-2">
-                {data.suggestions.map((s, i) => (
-                  <SuggestionCard key={`${s.type}-${i}`} suggestion={s} />
-                ))}
-              </div>
-            </div>
-          )}
+          <ProposalsSection
+            proposals={proposalsQuery.data ?? []}
+            tab={proposalTab}
+            onTabChange={setProposalTab}
+            isLoading={proposalsQuery.isLoading}
+          />
 
           <div>
             <h2 className="font-semibold text-lg mb-3">Détail par propriétaire</h2>
@@ -219,8 +233,8 @@ function TaxSummaryCards({ totals }: { totals: TaxOptimization['totals'] }): Rea
       color: 'text-secondary',
     },
     {
-      label: 'Optimisé (si meilleur régime)',
-      value: formatCurrency(totals.totalOptimizedNet),
+      label: 'Économie potentielle',
+      value: formatCurrency(totals.totalSavings),
       color: 'text-success',
     },
   ]
@@ -239,36 +253,179 @@ function TaxSummaryCards({ totals }: { totals: TaxOptimization['totals'] }): Rea
   )
 }
 
-function SuggestionCard({ suggestion }: { suggestion: TaxSuggestion }): React.ReactElement {
-  const Icon = SUGGESTION_ICONS[suggestion.type] ?? Lightbulb
+function ProposalsSection({
+  proposals,
+  tab,
+  onTabChange,
+  isLoading,
+}: {
+  proposals: TaxProposal[]
+  tab: ProposalTab
+  onTabChange: (t: ProposalTab) => void
+  isLoading: boolean
+}): React.ReactElement {
   return (
-    <div
-      className={`alert ${
-        suggestion.priority === 'high'
-          ? 'alert-warning'
-          : suggestion.priority === 'medium'
-            ? 'alert-info'
-            : ''
-      }`}
-    >
-      <Icon className="w-5 h-5 shrink-0" />
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2">
-          <span className="font-medium text-sm">{suggestion.message}</span>
-          <span className={`badge badge-xs ${PRIORITY_BADGE[suggestion.priority]}`}>
-            {suggestion.priority === 'high'
-              ? 'Prioritaire'
-              : suggestion.priority === 'medium'
-                ? 'Suggestion'
-                : 'Info'}
-          </span>
+    <div>
+      <h2 className="font-semibold text-lg mb-3 flex items-center gap-2">
+        <Lightbulb className="w-5 h-5 text-warning" />
+        Recommandations
+      </h2>
+
+      <div role="tablist" className="tabs tabs-sm tabs-boxed mb-3">
+        <button
+          type="button"
+          role="tab"
+          className={`tab ${tab === 'active' ? 'tab-active' : ''}`}
+          onClick={() => onTabChange('active')}
+        >
+          <Eye className="w-3.5 h-3.5 inline mr-1" />
+          Actives
+        </button>
+        <button
+          type="button"
+          role="tab"
+          className={`tab ${tab === 'snoozed' ? 'tab-active' : ''}`}
+          onClick={() => onTabChange('snoozed')}
+        >
+          <BellOff className="w-3.5 h-3.5 inline mr-1" />
+          Reportées
+        </button>
+        <button
+          type="button"
+          role="tab"
+          className={`tab ${tab === 'ignored' ? 'tab-active' : ''}`}
+          onClick={() => onTabChange('ignored')}
+        >
+          <Ban className="w-3.5 h-3.5 inline mr-1" />
+          Ignorées
+        </button>
+      </div>
+
+      {isLoading && (
+        <div className="flex justify-center py-8">
+          <span className="loading loading-spinner loading-sm" />
         </div>
-        <p className="text-xs text-base-content/70 mt-1">{suggestion.details}</p>
-        {suggestion.potentialSaving > 0 && (
-          <p className="text-xs text-success mt-1">
-            Économie potentielle : {formatCurrency(suggestion.potentialSaving)}
-          </p>
-        )}
+      )}
+
+      {!isLoading && proposals.length === 0 && (
+        <div className="text-center py-8 text-base-content/60">
+          {tab === 'active' && 'Aucune recommandation active'}
+          {tab === 'snoozed' && 'Aucune recommandation reportée'}
+          {tab === 'ignored' && 'Aucune recommandation ignorée'}
+        </div>
+      )}
+
+      {!isLoading && proposals.length > 0 && (
+        <div className="space-y-2">
+          {proposals.map((p) => (
+            <ProposalCard key={p.id} proposal={p} tab={tab} />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ProposalCard({
+  proposal,
+  tab,
+}: {
+  proposal: TaxProposal
+  tab: ProposalTab
+}): React.ReactElement {
+  const queryClient = useQueryClient()
+  const Icon = PROPOSAL_TYPE_ICON[proposal.type] ?? Lightbulb
+  const priority = PRIORITY_CONFIG[proposal.priority] ?? PRIORITY_CONFIG.medium
+  const [snoozeYear, setSnoozeYear] = useState(proposal.year + 1)
+
+  const snoozeMutation = useMutation({
+    mutationFn: () =>
+      unwrap(api.post(`/api/v1/tax/proposals/${proposal.id}/snooze`, { untilYear: snoozeYear })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tax-proposals'] }),
+  })
+
+  const ignoreMutation = useMutation({
+    mutationFn: () => unwrap(api.post(`/api/v1/tax/proposals/${proposal.id}/ignore`)),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tax-proposals'] }),
+  })
+
+  const restoreMutation = useMutation({
+    mutationFn: () => unwrap(api.post(`/api/v1/tax/proposals/${proposal.id}/restore`)),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tax-proposals'] }),
+  })
+
+  return (
+    <div className={`card bg-base-100 border border-base-300 border-l-4 ${priority.border}`}>
+      <div className="card-body p-4">
+        <div className="flex items-start gap-3">
+          <Icon className="w-5 h-5 shrink-0 mt-0.5 text-base-content/60" />
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-medium text-sm">{proposal.title}</span>
+              <span className={`badge badge-xs ${priority.badge}`}>{priority.label}</span>
+              {proposal.snoozedUntilYear && (
+                <span className="badge badge-xs badge-ghost">
+                  Reportée à {proposal.snoozedUntilYear}
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-base-content/70 mt-1">{proposal.description}</p>
+            {proposal.potentialSaving > 0 && (
+              <p className="text-xs text-success mt-1 font-medium">
+                Économie potentielle : {formatCurrency(proposal.potentialSaving)}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 mt-2 pt-2 border-t border-base-200">
+          {tab === 'active' && (
+            <>
+              <button
+                type="button"
+                className="btn btn-xs btn-ghost"
+                onClick={() => ignoreMutation.mutate()}
+                disabled={ignoreMutation.isPending}
+              >
+                <Ban className="w-3 h-3" />
+                Ignorer
+              </button>
+              <div className="flex items-center gap-1">
+                <select
+                  className="select select-xs select-bordered w-24"
+                  value={snoozeYear}
+                  onChange={(e) => setSnoozeYear(Number(e.target.value))}
+                >
+                  {Array.from({ length: 5 }, (_, i) => proposal.year + i + 1).map((y) => (
+                    <option key={y} value={y}>
+                      {y}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="btn btn-xs btn-ghost"
+                  onClick={() => snoozeMutation.mutate()}
+                  disabled={snoozeMutation.isPending}
+                >
+                  <BellOff className="w-3 h-3" />
+                  Reporter
+                </button>
+              </div>
+            </>
+          )}
+          {(tab === 'snoozed' || tab === 'ignored') && (
+            <button
+              type="button"
+              className="btn btn-xs btn-ghost"
+              onClick={() => restoreMutation.mutate()}
+              disabled={restoreMutation.isPending}
+            >
+              <RotateCcw className="w-3 h-3" />
+              Restaurer
+            </button>
+          )}
+        </div>
       </div>
     </div>
   )
@@ -288,14 +445,10 @@ function OwnerTaxCard({
   return (
     <div className="card bg-base-100 border border-base-300">
       <div className="card-body p-4">
-        <div
-          className="flex items-center justify-between cursor-pointer"
+        <button
+          type="button"
+          className="flex items-center justify-between cursor-pointer w-full text-left bg-transparent border-0 p-0"
           onClick={onToggle}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') onToggle()
-          }}
         >
           <div className="flex items-center gap-3">
             <div>
@@ -328,7 +481,7 @@ function OwnerTaxCard({
               <ChevronDown className="w-5 h-5 text-base-content/40" />
             )}
           </div>
-        </div>
+        </button>
 
         {expanded && (
           <div className="mt-4 space-y-4 border-t border-base-200 pt-4">

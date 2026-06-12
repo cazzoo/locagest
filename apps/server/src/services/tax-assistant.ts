@@ -7,6 +7,7 @@ import {
   propertyOwners,
   rentPayments,
   sciMembers,
+  taxProposals,
 } from '@locagest/db/schema'
 import {
   DEDUCTIBLE_CHARGE_CATEGORIES,
@@ -15,7 +16,8 @@ import {
   TAX_REGIME_LABELS,
   type TaxRegime,
 } from '@locagest/shared'
-import { and, eq, gte, lte } from 'drizzle-orm'
+import { and, eq, gte, lte, ne } from 'drizzle-orm'
+import { generateId } from '../lib/utils.ts'
 
 export interface OwnerTaxSummary {
   ownerId: string
@@ -311,4 +313,169 @@ export async function getTaxOptimization(year: number): Promise<TaxOptimization>
 
 function formatCents(cents: number): string {
   return `${(cents / 100).toFixed(2)} €`
+}
+
+export type TaxProposalStatus = 'active' | 'snoozed' | 'ignored' | 'approved'
+
+export interface TaxProposalRecord {
+  id: string
+  year: number
+  ownerId: string | null
+  type: TaxSuggestion['type'] | 'ai_insight'
+  priority: 'high' | 'medium' | 'low'
+  title: string
+  description: string
+  potentialSaving: number
+  status: TaxProposalStatus
+  snoozedUntilYear: number | null
+  actionType: string | null
+  actionPayload: string | null
+  dismissedAt: Date | null
+  dismissedBy: string | null
+  createdAt: Date
+  updatedAt: Date
+}
+
+export async function generateAndPersistProposals(year: number): Promise<void> {
+  const db = getDb()
+  const optimization = await getTaxOptimization(year)
+
+  const existingAll = await db
+    .select({ title: taxProposals.title })
+    .from(taxProposals)
+    .where(and(eq(taxProposals.year, year), ne(taxProposals.status, 'approved')))
+
+  const existingTitles = new Set(existingAll.map((p) => p.title))
+
+  const newProposals = optimization.suggestions.filter((s) => !existingTitles.has(s.message))
+
+  for (const s of newProposals) {
+    const ownerId =
+      optimization.owners.find((o) => s.message.startsWith(o.ownerName))?.ownerId ?? null
+    await db.insert(taxProposals).values({
+      id: generateId(),
+      year,
+      ownerId,
+      type: s.type,
+      priority: s.priority,
+      title: s.message,
+      description: s.details,
+      potentialSaving: s.potentialSaving,
+      status: 'active',
+      snoozedUntilYear: null,
+      actionType: s.type === 'regime_change' ? 'update_owner_regime' : null,
+      actionPayload:
+        s.type === 'regime_change'
+          ? JSON.stringify({
+              ownerId,
+              currentRegime: optimization.owners.find((o) => o.ownerId === ownerId)?.regime,
+            })
+          : null,
+      dismissedAt: null,
+      dismissedBy: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    })
+  }
+}
+
+export async function getTaxProposals(
+  year: number,
+  status?: TaxProposalStatus,
+): Promise<TaxProposalRecord[]> {
+  const db = getDb()
+  const conditions = [eq(taxProposals.year, year)]
+  if (status) conditions.push(eq(taxProposals.status, status))
+  else conditions.push(ne(taxProposals.status, 'approved'))
+
+  const rows = await db
+    .select()
+    .from(taxProposals)
+    .where(and(...conditions))
+    .orderBy(taxProposals.priority, taxProposals.createdAt)
+
+  return rows as TaxProposalRecord[]
+}
+
+export async function snoozeProposal(
+  proposalId: string,
+  untilYear: number,
+): Promise<TaxProposalRecord | null> {
+  const db = getDb()
+  const [existing] = await db
+    .select()
+    .from(taxProposals)
+    .where(eq(taxProposals.id, proposalId))
+    .limit(1)
+  if (!existing) return null
+
+  await db
+    .update(taxProposals)
+    .set({ status: 'snoozed', snoozedUntilYear: untilYear, updatedAt: new Date() })
+    .where(eq(taxProposals.id, proposalId))
+
+  const [updated] = await db
+    .select()
+    .from(taxProposals)
+    .where(eq(taxProposals.id, proposalId))
+    .limit(1)
+  return (updated as TaxProposalRecord) ?? null
+}
+
+export async function ignoreProposal(
+  proposalId: string,
+  userId: string,
+): Promise<TaxProposalRecord | null> {
+  const db = getDb()
+  const [existing] = await db
+    .select()
+    .from(taxProposals)
+    .where(eq(taxProposals.id, proposalId))
+    .limit(1)
+  if (!existing) return null
+
+  await db
+    .update(taxProposals)
+    .set({
+      status: 'ignored',
+      dismissedAt: new Date(),
+      dismissedBy: userId,
+      updatedAt: new Date(),
+    })
+    .where(eq(taxProposals.id, proposalId))
+
+  const [updated] = await db
+    .select()
+    .from(taxProposals)
+    .where(eq(taxProposals.id, proposalId))
+    .limit(1)
+  return (updated as TaxProposalRecord) ?? null
+}
+
+export async function restoreProposal(proposalId: string): Promise<TaxProposalRecord | null> {
+  const db = getDb()
+  const [existing] = await db
+    .select()
+    .from(taxProposals)
+    .where(eq(taxProposals.id, proposalId))
+    .limit(1)
+  if (!existing) return null
+
+  await db
+    .update(taxProposals)
+    .set({
+      status: 'active',
+      snoozedUntilYear: null,
+      dismissedAt: null,
+      dismissedBy: null,
+      updatedAt: new Date(),
+    })
+    .where(eq(taxProposals.id, proposalId))
+
+  const [updated] = await db
+    .select()
+    .from(taxProposals)
+    .where(eq(taxProposals.id, proposalId))
+    .limit(1)
+  return (updated as TaxProposalRecord) ?? null
 }

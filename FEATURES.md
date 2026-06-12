@@ -376,9 +376,15 @@ Info, Minor, Major, Critical
 - **SCI member distributions**: Per-member share of income, charges, and net taxable for SCI owners
 - **Missing deduction detection**: Alerts when deductible charge categories (taxe foncière, insurance, management fees, etc.) have no entries
 - **Optimization suggestions**: Priority-ranked recommendations for regime changes, missing deductions, SCI rebalancing
-- **Dedicated dashboard**: `/tax` page with summary cards, owner expandable cards, per-property tables, SCI distribution tables
+- **Persistent proposals**: Tax recommendations persisted in `tax_proposals` DB table with status tracking (active/snoozed/ignored/approved)
+- **Snooze**: Postpone a proposal to a future fiscal year with year selector
+- **Ignore**: Permanently dismiss a proposal (until manually restored)
+- **Restore**: Reactivate previously snoozed or ignored proposals
+- **Card-based proposal layout**: Color-coded priority borders (error/warning/info), type icons, potential saving amounts
+- **Tabbed proposal view**: Active proposals, Reportées (snoozed), Ignorées (ignored) with per-tab counts
+- **Dedicated dashboard**: `/tax` page with summary cards, proposal tabs, owner expandable cards, per-property tables, SCI distribution tables
 - **AI integration**: `get_tax_summary` tool in AI assistant provides full fiscal context — ask the AI about your tax situation and get data-driven answers
-- **API**: `GET /api/v1/tax/optimization?year=YYYY` returns full optimization report
+- **API**: `GET /api/v1/tax/optimization?year=YYYY` returns full optimization report, `GET /api/v1/tax/proposals?year=YYYY&status=active|snoozed|ignored`, `POST /api/v1/tax/proposals/:id/snooze`, `POST /api/v1/tax/proposals/:id/ignore`, `POST /api/v1/tax/proposals/:id/restore`
 
 ### Bilan Comptable
 - **Compte de résultat**: Produits (loyers encaissés, pénalités de retard) and charges déductibles (by category) with totals and résultat net

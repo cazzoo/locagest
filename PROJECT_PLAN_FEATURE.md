@@ -6,7 +6,6 @@
 ## Features to add
 
 ### High Priority
-- **Hardened Tax Assistant** — Redesign `/tax` page with card-based proposal layout (not plain text), add "ignore" (permanent dismiss) and "snooze" (postpone to next fiscal year) per proposal, add a dedicated tab for snoozed/ignored items, enhance AI accuracy with user-specific context, add actionable proposals that create pending actions (e.g. "switch to réel regime", "add missing deduction") with one-click approve to apply changes to app resources
 - **Correspondence & Letter Center** — Dedicated `/letters` page to manage all tenant/owner correspondence. Build on existing `draftLetter()` AI service but add: template library (relance, mise en demeure, congé, quittance, attestation, etc.), per-letter status tracking (draft → sent → acknowledged), PDF generation, send history per tenant/lease, template variables auto-filled from lease/tenant/owner data, direct email sending via configured SMTP
 - **Automated Late Payment Workflow** — Configurable escalation chain: payment overdue +5 days → auto-send relance (email/push), +15 days → generate mise en demeure PDF, +30 days → alert for huissier referral. Each step tracked with timestamp and status. Integrates with notification system and letter center
 
@@ -54,6 +53,7 @@
 - **French Legal Update Engine** — RSS monitoring (service-public.fr, ANIL, INC), change detection via content hashing, LLM-powered analysis, approval workflow (detected→reviewed→approved→applied), manual update entry
 - **Reporting & Tax** — Annual income/charge reports per property, owner distribution reports, CSV export, dashboard KPIs, fiscal year management
 - **AI Tax Assistant** — Tax regime auto-detection (micro-foncier, réel, SCI), deduction optimization, per-owner net taxable breakdown with SCI member distributions, LLM-powered tax guidance via AI assistant, missing deduction alerts, regime comparison with savings calculation
+- **Hardened Tax Assistant** — Card-based proposal layout with color-coded priority borders, persistent proposals in DB with status tracking (active/snoozed/ignored/approved), snooze to future fiscal year, permanent ignore with restore capability, tabbed view (Active/Reportées/Ignorées), actionable proposals with action type/payload for one-click approval
 - **Bilan Comptable** — Annual accounting reports per owner/SCI: compte de résultat (produits/charges), bilan simplifié (actif/passif), SCI member répartition, per-property detail, PDF export, AI integration via `get_bilan_comptable` tool
 - **Dashboard** — Stats cards, financial overview, alerts (overdue rent, expiring docs, upcoming lease ends), recent activity
 - **Global Search** — Search across all entity types from topbar
