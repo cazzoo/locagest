@@ -9,8 +9,6 @@
 _(none remaining)_
 
 ### Medium Priority
-- **Multi-tenant Email** — Send emails directly to tenants (rent reminders, document requests, lease notices) with templates, email history per tenant, reply tracking
-- **Activity / Audit Log** — Global activity feed tracking all CRUD operations, user actions, system events (rent generated, IRL synced, notifications sent). Dashboard "Recent Activity" section, filterable by entity type/user/date. Lightweight implementation: log table with actor, action, entity, timestamp, diff summary
 - **Compliance Calendar** — Dedicated tracking of mandatory deadlines: DPE renewal (10yr), gas certificate (6yr), electric certificate (6yr), amiante (buildings <1997), lead (ERNT), insurance renewal dates, lease anniversary notice periods. Auto-calculate next due dates from document expiry + property data. Show on dashboard calendar with distinct "compliance" event type
 - **Rent Control Verification (Encadrement des Loyers)** — For properties in controlled zones (Paris, Lyon, Lille, Bordeaux, Montpellier, Grenoble, Bayonne/Pays Basque, Plaine Commune, Est Ensemble), verify that rent + charges fall within the legal rent reference range. Alert when setting a new lease rent above the zone median. Store zone reference data (loyers de référence, majorés, minorés) by commune and property type. Show compliance status on lease detail page
 - **Vacancy Tracking** — Track property availability between leases. New property status "available" when no active lease. Dashboard vacancy rate KPI. Days-on-market counter. Track vacancy causes (between tenants, renovation, personal use). Financial impact: lost revenue calculation per vacant property
@@ -28,6 +26,71 @@ _(none remaining)_
 - **Guarantor Management** — Dedicated guarantor entity with documents, income verification, Visale integration
 - **Data Import/Export** — Bulk import from spreadsheet, export all data as structured JSON/CSV
 - **Tenant Portal** — Self-service tenant view: view lease, download quittances, submit maintenance requests, upload requested documents, view upcoming rent payments
+
+## UX & Architecture Improvement Suggestions
+
+> Analysis of the current application identifying page merges, cross-page links, and UX enhancements.
+
+### Page Merges & Consolidation
+
+#### 1. Merge "Impayés" into "Loyers" as a tab ✅ DONE
+**Current**: `/rent` (loyers) and `/late-payments` (impayés) are separate pages in the same "Finances" sidebar group.
+**Rationale**: Late payments are a subset of rent payments — the user mental model is "I manage my rents, and some are late". Switching between two pages to see payment status vs. escalation status adds friction. The `/rent` page already filters by status including "late". The late-payment escalation workflow could be a dedicated tab (e.g., "Contentieux") within the rent dashboard, keeping the escalation cards/stats alongside the main payment table.
+**Proposal**: Add a "Contentieux" tab to `/rent` page. Keep `/late-payments` URL as a redirect for backward compat. Remove "Impayés" from sidebar — its content lives under "Loyers".
+**Implementation**: Added "Contentieux" tab to `/rent` page with full escalation cards, stats, and actions. `/late-payments` redirects to `/rent`. "Impayés" removed from sidebar. E2E tests updated.
+
+#### 2. Merge "IRL / Révisions" and "Régularisation" into "Finances" sub-tabs
+**Current**: `/irl` (IRL history + revision previews) and `/regularisation` (charge annual settlement) are standalone pages.
+**Rationale**: Both are periodic financial operations (quarterly rent revision, annual charge settlement). They're used infrequently — when the time comes to apply an IRL revision or run a yearly settlement, the user navigates there, does the action, and leaves. As standalone sidebar items they add visual clutter. Better as tabs within a "Finances" hub page, or accessible via action buttons on the relevant lease/property pages.
+**Proposal**: Create a "Opérations financières" section with tabs (or move them as action buttons on lease detail pages: "Réviser le loyer" and "Régulariser les charges"). Remove from sidebar.
+
+#### 3. Merge "Rapports" and "Bilan comptable" into a unified "Rapports" page with tabs ✅ DONE
+**Current**: `/reports` (annual income/charge per property, owner distribution) and `/bilan` (compte de résultat, bilan simplifié) overlap significantly — both produce annual financial summaries per owner/SCI.
+**Rationale**: The reports page already has per-owner breakdowns. The bilan page adds the formal accounting structure (actif/passif). Users expect "financial reports" in one place, not scattered across two pages.
+**Proposal**: Rename `/reports` to have tabs: "Synthèse" (current reports view), "Bilan comptable" (current bilan view), "Export" (CSV/PDF). Remove standalone "Bilan comptable" from sidebar.
+**Implementation**: Added "Bilan comptable" tab to `/reports` page with full compte de résultat, bilan simplifié, répartition, and par-bien views. `/bilan` redirects to `/reports`. "Bilan comptable" removed from sidebar. E2E tests updated.
+
+#### 4. Merge "Assistant IA" and "Assistant fiscal" into a single AI assistant
+**Current**: `/ai` (general AI chat) and `/tax` (tax-specific proposals) use the same LLM infrastructure. The AI assistant already has tax-related tools registered.
+**Rationale**: Splitting the AI into two pages fragments the conversation context. If a user asks the AI assistant about tax optimization, they'd need to switch to the tax page for actionable proposals. The tax assistant's card-based proposal system could be a tab within the AI assistant, or a dedicated "Tax Proposals" section within the AI conversation.
+**Proposal**: Add a "Fiscalité" tab within the AI assistant page. The tab shows the current tax proposal cards (active/snoozed/ignored). The chat interface can trigger tax analysis. Remove standalone "Assistant fiscal" from sidebar.
+
+### Cross-Page Links & Interconnections
+
+#### 5. Link "Loyers" → "Documents" (Quittances)
+The rent dashboard shows paid payments but has no direct link to the generated quittance PDF. Add a "Quittance" action button per paid row that links to or downloads the quittance. Currently the quittance download is buried in a modal — it should be a one-click action visible in the payment table.
+
+#### 6. Link "Propriétés" detail → "Documents" filtered by property
+Property detail pages should show a "Documents" tab or section listing all documents linked to that property (DPE, insurance, mandatory certificates). Currently documents are only accessible from the global `/documents` page with filters — but the natural entry point is "I'm looking at my property, show me its documents".
+
+#### 7. Link "Baux" detail → "Loyers" filtered by lease
+Lease detail pages should have a "Paiements" section showing all rent payments for that lease with status, amounts, and quick actions (point, mark paid, download quittance). The user's mental flow is "I'm managing this lease, show me its financial status" — not navigating to the global rent page and filtering.
+
+#### 8. Link "Baux" detail → "États des lieux" for that lease
+Each lease should show its entry/exit inventories directly on the lease detail page. Currently inventories exist as standalone records — but they're legally attached to a lease (entry at move-in, exit at move-out). Add an "États des lieux" tab on lease detail.
+
+#### 9. Link "Locataires" detail → "Correspondance" filtered by tenant
+The tenant detail page already has "Emails" tab. It should also show sent letters (from `/letters`) in a "Courrier" tab or section. Currently letters are only visible from the global letters page — but the natural question is "what correspondence has been sent to this tenant?".
+
+#### 10. Link "Réglementation" → "Documents" for compliance documents
+The legal updates page shows regulatory changes but has no link to the actual compliance documents stored in the document system. Each legal change that affects a property (e.g., DPE requirement change) should link to the relevant compliance documents for that property.
+
+### Page Enhancements
+
+#### 11. Property Detail — Full financial summary
+Property detail pages should show a financial summary card: annual rent income, charges, net yield, vacancy rate. Currently this data is only visible in the `/reports` page. Making it available on the property page means owners can see "how is this property performing?" at a glance.
+
+#### 12. Dashboard — Action-oriented alerts
+The dashboard's "Recent Activity" section is purely informational. Add actionable alerts: "3 late payments require attention" (link to rent filtered by late), "DPE expires in 30 days for Studio Toulouse" (link to property), "Lease ending next month" (link to lease). Each alert should have a primary action button, not just be a passive list.
+
+#### 13. Sidebar — Collapsible groups with "active" section auto-expanded
+The new grouped sidebar is a significant improvement. To further enhance it: on mobile, only the group containing the current page should be expanded; other groups should be collapsed by default. On desktop, all groups are visible (current behavior). This reduces scrolling on mobile while keeping the full navigation on desktop.
+
+#### 14. Breadcrumb navigation on detail pages
+Detail pages (property/:id, tenant/:id, lease/:id, owner/:id) currently have no breadcrumb. Adding "Patrimoine > Propriétés > 12 Rue de la Paix" breadcrumb navigation helps users understand where they are and quickly navigate back to list pages. Especially important after clicking cross-page links (suggestions 5-10 above).
+
+#### 15. Global — Quick actions from entity lists
+List pages (properties, tenants, leases, owners) should support row-level quick actions: for a lease → "Record payment", "Send letter"; for a tenant → "Send email"; for a property → "View documents". Currently users must click into the detail page to perform any action. Dropdown action menus on list rows would reduce navigation depth.
 
 ## Features implemented
 
@@ -55,6 +118,8 @@ _(none remaining)_
 - **Automated Late Payment Workflow** — Configurable 3-step escalation chain (Relance +5j, Mise en demeure +15j, Référé huissier +30j) tracked in `late_payment_escalations` DB table. `/late-payments` page with stats cards, active/resolved tabs, step progress indicators, advance/resolve actions. Integrated with daily scheduler and notification system
 - **Correspondence & Letter Center** — Dedicated `/letters` page with 9 letter types (congé, relance, mise en demeure, quittance, etc.), AI-powered drafting via existing `draftLetter()`, manual creation mode, status lifecycle (draft → sent → acknowledged), SMTP email sending, entity linking (tenant/lease/property/owner), filterable list with status tabs
 - **Security Deposit Timeline** — Visual timeline per lease showing deposit lifecycle: collection event, legal return deadline countdown (1 month full return / 2 months with deductions), itemized deductions CRUD (6 categories), auto-suggest from exit inventory damaged items, deposit return letter PDF with itemized deductions and signature blocks. Stats cards showing deposit amount, deductions total, net return, days remaining
+- **Activity / Audit Log** — Global activity feed tracking all CRUD operations across entities (properties, tenants, leases, owners, documents, letters, rent payments). Lightweight log table with actor, action, entity, timestamp, detail summary. `logAction()` called from route handlers with user context. Dashboard "Recent Activity" section showing last 10 entries. Dedicated `/audit` page with filterable table (action type, entity type). 13 action types tracked: create, update, delete, activate, terminate, renew, collect/return deposit, upload, request, generate, send, acknowledge
+- **Multi-tenant Email** — Send emails directly to tenants via existing SMTP config. 6 built-in templates (rent reminder, document request, lease notice, welcome, charge regularization, maintenance) with variable substitution ({tenantName}, {propertyAddress}, {rentAmount}, etc.). Email history per tenant with status tracking (sent/delivered/failed/replied). Manual reply tracking. HTML email rendering with LocaGest branding. "Emails" tab on tenant detail page with compose form, template selector, and email list. Stats per tenant (total, replied, failed). Audit-logged send/reply actions
 - **Bilan Comptable** — Annual accounting reports per owner/SCI: compte de résultat (produits/charges), bilan simplifié (actif/passif), SCI member répartition, per-property detail, PDF export, AI integration via `get_bilan_comptable` tool
 - **Dashboard** — Stats cards, financial overview, alerts (overdue rent, expiring docs, upcoming lease ends), recent activity
 - **Global Search** — Search across all entity types from topbar
@@ -62,6 +127,6 @@ _(none remaining)_
 - **Task Management** — CRUD with priority, status, entity linking, categories, user assignment
 - **Backup & Restore** — One-click backup (DB + uploads as .json.gz), restore from backup file
 - **Exhaustive Dev Seed** — Auto-seeds 16+ entity types on startup, idempotent, realistic French rental data (~1600 lines)
-- **E2E Test Suite** — Playwright tests covering critical user flows: authentication (login/logout/dev quick-login/email form), CRUD for owners/properties/tenants/leases, rent dashboard (stats/filters/pointing/quittance), IRL history & revisions, charges CRUD & filtering, charge régularisation, documents (upload/import IA/filters), inventories (filters/create/detail), reports tabs, tax assistant, bilan comptable, legal updates, settings (AI/backup), user management, role-based access control (viewer restrictions). 92 tests across 6 spec files, runs via `pnpm e2e`
+- **E2E Test Suite** — Playwright tests covering critical user flows: authentication (login/logout/dev quick-login/email form), CRUD for owners/properties/tenants/leases, rent dashboard (stats/filters/pointing/quittance), IRL history & revisions, charges CRUD & filtering, charge régularisation, documents (upload/import IA/filters), inventories (filters/create/detail), reports tabs, tax assistant, bilan comptable, legal updates, settings (AI/backup), user management, role-based access control (viewer restrictions), sidebar thematic grouping. 108 tests across 6 spec files, runs via `pnpm e2e`
 - **Dark Mode** — Theme toggle (light/dark/system) using DaisyUI themes
 - **Mobile Responsive** — DaisyUI drawer sidebar, responsive grid layout

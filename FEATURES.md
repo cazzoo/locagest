@@ -476,7 +476,7 @@ Info, Minor, Major, Critical
 ## UI/UX
 
 ### Layout
-- **Sidebar**: Navigation with section icons (dashboard, owners, properties, tenants, leases, rent, IRL, charges, documents, inventories, legal, AI, reports, tax, bilan comptable, users, settings)
+- **Sidebar**: Thematic grouped navigation — Accueil (Tableau de bord), Patrimoine (Propriétés, Propriétaires, Baux), Locataires, Finances (Loyers, Charges, IRL/Révisions, Régularisation), Documents (Documents, États des lieux, Correspondance), Intelligence (Assistant IA, Assistant fiscal), Analyses (Rapports, Réglementation), Administration (Utilisateurs, Journal d'activité, Paramètres). Active page highlighted with primary color left border. "Impayés" merged into Loyers as "Contentieux" tab. "Bilan comptable" merged into Rapports as tab
 - **Topbar**: App name, global search, theme toggle, user avatar with role badge, logout
 - **Responsive**: DaisyUI drawer for mobile, responsive grid for all pages
 
@@ -602,7 +602,7 @@ Info, Minor, Major, Critical
 - Auto-starts dev server (`pnpm dev`) before tests
 - Scripts: `pnpm e2e` (headless), `pnpm e2e:ui` (interactive)
 
-### Test Coverage (92 tests across 6 spec files)
+### Test Coverage (108 tests across 6 spec files)
 - **Authentication** (`e2e/auth.spec.ts`): 8 tests
   - Login form visibility for unauthenticated users
   - Dev quick-login buttons (3 roles: admin, manager, viewer)
@@ -630,11 +630,13 @@ Info, Minor, Major, Critical
   - Settings: AI tab (LLM config), backup tab
   - User management: list with roles, create button, expand linked owners
   - Role-based access: viewer read-only pages, viewer cannot create owners
-- **Navigation** (`e2e/navigation.spec.ts`): 21 tests
+- **Navigation** (`e2e/navigation.spec.ts`): 23 tests
   - Rent dashboard and charges page rendering
   - Dashboard: heading, stats cards, calendar tabs (Month/Year/Events), navigation arrows, legend
   - Direct navigation to 8 routes
   - Sidebar link navigation between pages
+  - Sidebar thematic group titles (Patrimoine, Finances, Documents, Administration)
+  - Cross-group sidebar navigation (Patrimoine → Finances → Documents → Administration)
   - Global search input interaction
   - Settings and Documents page rendering
 
@@ -672,7 +674,7 @@ Dedicated `/late-payments` page tracking overdue rent with an automated 3-step e
   - Amount owed + penalties
   - Step progress indicator (checkmarks for completed steps, arrow for current)
   - "Passer à [next step]" and "Résolu" action buttons
-- Sidebar nav: "Impayés" (AlertTriangle icon) after "Loyers"
+- Sidebar nav: "Impayés" in Finances group (AlertTriangle icon)
 
 ## Correspondence & Letter Center
 
@@ -710,8 +712,7 @@ Dedicated `/letters` page to manage all tenant/owner correspondence with AI-powe
 - Creation wizard with two modes:
   - **IA**: Select type + tenant + lease, describe context → AI generates full letter
   - **Manual**: Write subject + content directly
-- Sidebar nav: "Correspondance" (Mail icon) after "Impayés"
-- Sidebar nav: "Impayés" (AlertTriangle icon) after "Loyers"
+- Sidebar nav: "Correspondance" in Documents group (Mail icon)
 
 ## Security Deposit Timeline
 
@@ -743,3 +744,64 @@ Dedicated `/letters` page to manage all tenant/owner correspondence with AI-powe
 - "Dépôt de garantie" tab on lease detail page
 - Action buttons: Encaisser / Restituer / Télécharger l'accusé de restitution / Ajouter une retenue / Suggérer depuis l'état des lieux
 - DaisyUI timeline component for chronological view
+
+## Activity / Audit Log
+
+### Backend
+- `audit_log` table with columns: id, action, entity_type, entity_id, actor_id (nullable), actor_name (nullable), details (nullable), created_at
+- Service (`services/audit.ts`): `logAction()` for recording, `listAuditLog()` with filters, `getRecentActivity()`
+- API routes (`routes/audit.ts`): GET /audit (filtered), GET /audit/recent (last N entries)
+- Migration `0009_audit_log.sql`
+
+### Tracked Actions
+- 13 action types across 7 entity types:
+  - Properties: create, update, delete
+  - Tenants: create, update, delete
+  - Owners: create, update, delete
+  - Leases: create, update, delete, activate, terminate, renew, collect_deposit, return_deposit
+  - Documents: upload, update, request, delete
+  - Letters: create, generate, update, send, acknowledge, delete
+  - Rent payments: create, update, generate, delete
+- `logAction()` called from route handlers (not services) since routes have user context via `c.get('user')`
+- French detail strings for every action (e.g. "Création du bail BAIL-2025-001", "Envoi de lettre par email")
+
+### Frontend
+- Dedicated `/audit` page with filterable activity table
+  - Filter by action type (dropdown) and entity type (dropdown)
+  - Badge-colored action labels
+  - French entity/action labels
+  - Reset filters button
+- Dashboard "Recent Activity" section showing last 10 entries
+  - Compact list with date, action badge, entity type, detail summary
+  - "Voir tout" link to full audit page
+- Sidebar nav entry "Journal d'activité" (History icon)
+
+## Multi-tenant Email
+
+### Backend
+- `tenant_emails` table with columns: id, tenant_id (FK), lease_id (FK nullable), subject, body, template_id, status (sent/delivered/failed/replied), from_email, to_email, sent_at, replied_at, created_at, updated_at
+- Service (`services/tenant-emails.ts`): `sendTenantEmail()`, `listTenantEmails()`, `markAsReplied()`, `deleteTenantEmail()`, `getEmailStats()`, `getTenantContextForTemplate()`, `applyTemplate()`
+- API routes (`routes/tenant-emails.ts`): GET /templates, GET /context, GET /stats, GET /, POST /, POST /:id/reply, DELETE /:id
+- Reuses existing SMTP config from notification settings
+- HTML email rendering with LocaGest branding
+- Migration `0010_tenant_emails.sql`
+
+### Email Templates
+6 built-in templates with variable substitution:
+- **Rappel de loyer** (loyer) — Rent reminder with amount, due date, property address
+- **Demande de document** (document) — Document request with customizable list
+- **Notification de bail** (bail) — Lease notice with customizable content
+- **Bienvenue** (bail) — Welcome email with lease details (rent, charges, deposit, start date)
+- **Régularisation des charges** (charges) — Annual charge settlement notice
+- **Intervention technique** (technique) — Maintenance/repair visit notice
+
+Template variables: {tenantName}, {tenantEmail}, {tenantPhone}, {propertyAddress}, {rentAmount}, {chargesAmount}, {depositAmount}, {leaseStart}, {leaseRef}, {ownerName}, etc.
+
+### Frontend
+- "Emails" tab on tenant detail page (3 tabs: Informations, Garant, Emails)
+- Compose form: template selector dropdown, subject input, body textarea, send/cancel buttons
+- Email history list with status badges (Envoyé/Délivré/Échoué/Répondu)
+- "Marquer comme répondu" button on sent emails for manual reply tracking
+- Delete individual emails with confirmation
+- Stats display: email count and reply count next to tenant email address
+- Error alert on send failure (e.g. SMTP not configured)
