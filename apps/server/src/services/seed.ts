@@ -22,6 +22,7 @@ import {
   sciMembers,
   settings,
   tasks,
+  tenantEmails,
   tenants,
   userOwners,
   users,
@@ -2183,6 +2184,45 @@ async function seedUserOwners(
   }
 }
 
+async function seedTenantEmails(
+  db: ReturnType<typeof getDb>,
+  tenantIds: Record<string, string>,
+): Promise<void> {
+  const [existing] = await db.select({ count: sql<number>`count(*)` }).from(tenantEmails)
+  if (existing.count > 0) return
+
+  const tenantKeys = Object.keys(tenantIds)
+  if (tenantKeys.length === 0) return
+
+  const now = new Date()
+  const emails = tenantKeys.slice(0, 4).flatMap((key, i) => {
+    const tid = tenantIds[key]
+    if (!tid) return []
+    return [
+      {
+        id: `semail_${key}_1`,
+        tenantId: tid,
+        subject: i === 0 ? 'Bienvenue dans votre nouveau logement' : 'Rappel — Loyer du mois',
+        body:
+          i === 0
+            ? "Bonjour,\n\nBienvenue dans votre nouveau logement ! N'hésitez pas à nous contacter pour toute question.\n\nCordialement,\nLocaGest"
+            : 'Bonjour,\n\nNous vous rappelons que le loyer du mois est dû. Merci de procéder au règlement.\n\nCordialement,\nLocaGest',
+        status: i === 0 ? 'replied' : 'sent',
+        fromEmail: 'locagest@example.fr',
+        toEmail: `${key}@example.fr`,
+        sentAt: new Date(now.getTime() - (i + 1) * 86400000 * 7),
+        repliedAt: i === 0 ? new Date(now.getTime() - 86400000 * 5) : null,
+        createdAt: new Date(now.getTime() - (i + 1) * 86400000 * 7),
+        updatedAt: now,
+      },
+    ]
+  })
+
+  if (emails.length > 0) {
+    await db.insert(tenantEmails).values(emails)
+  }
+}
+
 // ─── MAIN SEED FUNCTION ───────────────────────────────────────────────────────
 
 export async function runSeed(): Promise<{ seeded: string[]; skipped: string[] }> {
@@ -2332,6 +2372,12 @@ export async function runSeed(): Promise<{ seeded: string[]; skipped: string[] }
             await seedAiConversations(db, userIds, leaseIds)
           },
         },
+        {
+          name: 'tenant_emails',
+          fn: async () => {
+            await seedTenantEmails(db, tenantIds)
+          },
+        },
       ]
 
       for (const s of dependentSections) {
@@ -2357,6 +2403,7 @@ async function getTableCount(db: ReturnType<typeof getDb>, section: string): Pro
     | typeof documentImportJobs
     | typeof tasks
     | typeof aiConversations
+    | typeof tenantEmails
   > = {
     rent_payments: rentPayments,
     charges: charges,
@@ -2366,6 +2413,7 @@ async function getTableCount(db: ReturnType<typeof getDb>, section: string): Pro
     document_import_jobs: documentImportJobs,
     tasks: tasks,
     ai_conversations: aiConversations,
+    tenant_emails: tenantEmails,
   }
   const table = tableMap[section]
   if (!table) return 0

@@ -35,6 +35,7 @@ import { regularisationRoutes } from './routes/regularisation.ts'
 import { rentRoutes } from './routes/rent-payments.ts'
 import { reportsRoutes } from './routes/reports.ts'
 import { schedulerRoutes } from './routes/scheduler.ts'
+import { tenantEmailRoutes } from './routes/tenant-emails.ts'
 import { tenantsRoutes } from './routes/tenants.ts'
 
 const PORT = Number(process.env.PORT) || 3001
@@ -87,6 +88,7 @@ app.route('/api/v1/late-payments', latePaymentRoutes)
 app.route('/api/v1/letters', letterRoutes)
 app.route('/api/v1/deposits', depositRoutes)
 app.route('/api/v1/audit', auditRoutes)
+app.route('/api/v1/tenant-emails', tenantEmailRoutes)
 app.route('/api/v1/scheduler', schedulerRoutes)
 
 async function start(): Promise<void> {

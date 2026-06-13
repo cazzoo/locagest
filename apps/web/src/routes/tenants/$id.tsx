@@ -1,20 +1,20 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { type Tenant, tenantUpdateSchema } from '@locagest/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Trash2 } from 'lucide-react'
+import { ArrowLeft, Mail, MailCheck, Plus, RefreshCw, Send, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { type SubmitHandler, useForm } from 'react-hook-form'
 import { Link, useNavigate, useParams } from 'react-router'
 import type { z } from 'zod'
 import { api } from '../../lib/api-client.ts'
-import { formatCurrency } from '../../lib/format.ts'
+import { formatCurrency, formatDate } from '../../lib/format.ts'
 import { unwrap } from '../../lib/unwrap.ts'
 import { GuarantorBadge } from './index.tsx'
 
 type TenantUpdateFormInput = z.input<typeof tenantUpdateSchema>
 type TenantUpdateFormOutput = z.output<typeof tenantUpdateSchema>
 
-type TabKey = 'info' | 'guarantor'
+type TabKey = 'info' | 'guarantor' | 'emails'
 
 function _toDateInputValue(value: Date | string | null | undefined): string {
   if (value == null) return ''
@@ -98,10 +98,21 @@ export function TenantDetailPage(): React.ReactElement {
         >
           Garant
         </button>
+        <button
+          type="button"
+          role="tab"
+          className={`tab ${activeTab === 'emails' ? 'tab-active' : ''}`}
+          onClick={() => setActiveTab('emails')}
+        >
+          Emails
+        </button>
       </div>
 
       {activeTab === 'info' && <TenantInfoTab tenant={tenant} />}
       {activeTab === 'guarantor' && <TenantGuarantorTab tenant={tenant} />}
+      {activeTab === 'emails' && (
+        <TenantEmailsTab tenantId={tenant.id} tenantEmail={tenant.email} />
+      )}
     </div>
   )
 }
@@ -512,5 +523,271 @@ function DeleteTenantButton({ tenantId }: { tenantId: string }): React.ReactElem
       <Trash2 className="w-4 h-4" />
       Supprimer
     </button>
+  )
+}
+
+interface EmailRecord {
+  id: string
+  tenantId: string
+  leaseId: string | null
+  subject: string
+  body: string
+  templateId: string | null
+  status: 'sent' | 'delivered' | 'failed' | 'replied'
+  fromEmail: string
+  toEmail: string
+  sentAt: string
+  repliedAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+interface TemplateInfo {
+  id: string
+  name: string
+  category: string
+  subject: string
+  body: string
+}
+
+const STATUS_LABELS: Record<string, string> = {
+  sent: 'Envoyé',
+  delivered: 'Délivré',
+  failed: 'Échoué',
+  replied: 'Répondu',
+}
+
+const STATUS_BADGE: Record<string, string> = {
+  sent: 'badge-info',
+  delivered: 'badge-success',
+  failed: 'badge-error',
+  replied: 'badge-accent',
+}
+
+function TenantEmailsTab({
+  tenantId,
+  tenantEmail,
+}: {
+  tenantId: string
+  tenantEmail: string
+}): React.ReactElement {
+  const queryClient = useQueryClient()
+  const [showCompose, setShowCompose] = useState(false)
+  const [selectedTemplate, setSelectedTemplate] = useState('')
+  const [subject, setSubject] = useState('')
+  const [body, setBody] = useState('')
+
+  const { data: emails = [], isLoading } = useQuery<EmailRecord[]>({
+    queryKey: ['tenant-emails', tenantId],
+    queryFn: () => unwrap(api.get<EmailRecord[]>(`/api/v1/tenant-emails?tenantId=${tenantId}`)),
+  })
+
+  const { data: templates = [] } = useQuery<TemplateInfo[]>({
+    queryKey: ['email-templates'],
+    queryFn: () => unwrap(api.get<TemplateInfo[]>('/api/v1/tenant-emails/templates')),
+  })
+
+  const { data: stats } = useQuery<{
+    total: number
+    sent: number
+    replied: number
+    failed: number
+  }>({
+    queryKey: ['tenant-email-stats', tenantId],
+    queryFn: () =>
+      unwrap(
+        api.get<{ total: number; sent: number; replied: number; failed: number }>(
+          `/api/v1/tenant-emails/stats?tenantId=${tenantId}`,
+        ),
+      ),
+  })
+
+  const sendMutation = useMutation({
+    mutationFn: (input: { tenantId: string; subject: string; body: string; templateId?: string }) =>
+      unwrap(api.post<EmailRecord>('/api/v1/tenant-emails', input)),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tenant-emails', tenantId] })
+      queryClient.invalidateQueries({ queryKey: ['tenant-email-stats', tenantId] })
+      setShowCompose(false)
+      setSubject('')
+      setBody('')
+      setSelectedTemplate('')
+    },
+  })
+
+  const replyMutation = useMutation({
+    mutationFn: (id: string) => unwrap(api.post<EmailRecord>(`/api/v1/tenant-emails/${id}/reply`)),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tenant-emails', tenantId] })
+      queryClient.invalidateQueries({ queryKey: ['tenant-email-stats', tenantId] })
+    },
+  })
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => unwrap(api.delete(`/api/v1/tenant-emails/${id}`)),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tenant-emails', tenantId] })
+      queryClient.invalidateQueries({ queryKey: ['tenant-email-stats', tenantId] })
+    },
+  })
+
+  function handleTemplateChange(templateId: string): void {
+    setSelectedTemplate(templateId)
+    const tmpl = templates.find((t) => t.id === templateId)
+    if (tmpl) {
+      setSubject(tmpl.subject)
+      setBody(tmpl.body)
+    }
+  }
+
+  function handleSend(): void {
+    if (!subject.trim() || !body.trim()) return
+    sendMutation.mutate({
+      tenantId,
+      subject,
+      body,
+      templateId: selectedTemplate || undefined,
+    })
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2 text-sm text-base-content/60">
+          <Mail className="w-4 h-4" />
+          <span>{tenantEmail}</span>
+          {stats && stats.total > 0 && (
+            <span className="text-base-content/40">
+              ({stats.total} email{stats.total > 1 ? 's' : ''} · {stats.replied} réponse
+              {stats.replied !== 1 ? 's' : ''})
+            </span>
+          )}
+        </div>
+        <button
+          type="button"
+          className="btn btn-primary btn-sm"
+          onClick={() => setShowCompose(!showCompose)}
+        >
+          <Plus className="w-4 h-4" />
+          Nouvel email
+        </button>
+      </div>
+
+      {sendMutation.isError && (
+        <div className="alert alert-error alert-sm">
+          <span>{(sendMutation.error as Error)?.message ?? "Erreur lors de l'envoi"}</span>
+        </div>
+      )}
+
+      {showCompose && (
+        <div className="card bg-base-100 border border-base-300">
+          <div className="card-body p-4 space-y-3">
+            <select
+              className="select select-bordered select-sm w-full"
+              value={selectedTemplate}
+              onChange={(e) => handleTemplateChange(e.target.value)}
+            >
+              <option value="">Rédiger librement</option>
+              {templates.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name} ({t.category})
+                </option>
+              ))}
+            </select>
+            <input
+              type="text"
+              className="input input-bordered input-sm w-full"
+              placeholder="Sujet"
+              value={subject}
+              onChange={(e) => setSubject(e.target.value)}
+            />
+            <textarea
+              className="textarea textarea-bordered textarea-sm w-full"
+              rows={8}
+              placeholder="Contenu de l'email..."
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setShowCompose(false)}
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={!subject.trim() || !body.trim() || sendMutation.isPending}
+                onClick={handleSend}
+              >
+                {sendMutation.isPending ? (
+                  <span className="loading loading-spinner loading-xs" />
+                ) : (
+                  <Send className="w-4 h-4" />
+                )}
+                Envoyer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {isLoading ? (
+        <div className="flex justify-center py-8">
+          <span className="loading loading-spinner loading-md" />
+        </div>
+      ) : emails.length === 0 ? (
+        <p className="text-center py-8 text-base-content/50">Aucun email envoyé à ce locataire</p>
+      ) : (
+        <div className="space-y-2">
+          {emails.map((email) => (
+            <div key={email.id} className="card bg-base-100 border border-base-300">
+              <div className="card-body p-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium text-sm">{email.subject}</span>
+                    <span
+                      className={`badge badge-xs ${STATUS_BADGE[email.status] ?? 'badge-ghost'}`}
+                    >
+                      {STATUS_LABELS[email.status] ?? email.status}
+                    </span>
+                  </div>
+                  <span className="text-xs text-base-content/50">{formatDate(email.sentAt)}</span>
+                </div>
+                <p className="text-sm text-base-content/70 line-clamp-2 whitespace-pre-wrap">
+                  {email.body}
+                </p>
+                <div className="flex items-center gap-2 mt-1">
+                  {email.status !== 'replied' && email.status !== 'failed' && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-xs"
+                      onClick={() => replyMutation.mutate(email.id)}
+                      disabled={replyMutation.isPending}
+                    >
+                      <MailCheck className="w-3 h-3" />
+                      Marquer comme répondu
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-xs text-error"
+                    onClick={() => {
+                      if (window.confirm('Supprimer cet email ?')) {
+                        deleteMutation.mutate(email.id)
+                      }
+                    }}
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }
