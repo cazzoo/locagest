@@ -1,19 +1,9 @@
 import { LETTER_TYPE_LABELS, type LetterType } from '@locagest/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  CheckCircle2,
-  FileText,
-  Mail,
-  PenLine,
-  Plus,
-  Send,
-  Sparkles,
-  Trash2,
-  X,
-} from 'lucide-react'
+import { CheckCircle2, FileText, PenLine, Plus, Send, Sparkles, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
 import { api } from '../../lib/api-client.ts'
-import { formatCurrency, formatDate } from '../../lib/format.ts'
+import { formatDate } from '../../lib/format.ts'
 import { unwrap } from '../../lib/unwrap.ts'
 
 type LetterStatus = 'draft' | 'sent' | 'acknowledged' | 'cancelled'

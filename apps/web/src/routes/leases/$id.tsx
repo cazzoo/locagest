@@ -572,13 +572,18 @@ function DepositTab({ lease }: { lease: Lease }): React.ReactElement {
 
   const suggestionsQuery = useQuery({
     queryKey: ['deposit-suggestions', lease.id],
-    queryFn: () => unwrap(api.get<SuggestedDeduction[]>(`/api/v1/deposits/${lease.id}/suggest-deductions`)),
+    queryFn: () =>
+      unwrap(api.get<SuggestedDeduction[]>(`/api/v1/deposits/${lease.id}/suggest-deductions`)),
     enabled: showSuggestions,
   })
 
   const addDeductionMutation = useMutation({
-    mutationFn: (input: { category: string; description: string; amount: number; inventoryItemId?: string }) =>
-      unwrap(api.post<DepositDeduction>(`/api/v1/deposits/${lease.id}/deductions`, input)),
+    mutationFn: (input: {
+      category: string
+      description: string
+      amount: number
+      inventoryItemId?: string
+    }) => unwrap(api.post<DepositDeduction>(`/api/v1/deposits/${lease.id}/deductions`, input)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['deposit-timeline', lease.id] })
       queryClient.invalidateQueries({ queryKey: ['deposit-deductions', lease.id] })
@@ -598,8 +603,7 @@ function DepositTab({ lease }: { lease: Lease }): React.ReactElement {
   })
 
   const collectMutation = useMutation({
-    mutationFn: () =>
-      unwrap(api.post<{ collected: true }>(`/api/v1/deposits/${lease.id}/collect`)),
+    mutationFn: () => unwrap(api.post<{ collected: true }>(`/api/v1/deposits/${lease.id}/collect`)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['deposit-timeline', lease.id] })
       queryClient.invalidateQueries({ queryKey: ['lease', lease.id] })
@@ -608,7 +612,11 @@ function DepositTab({ lease }: { lease: Lease }): React.ReactElement {
 
   const returnMutation = useMutation({
     mutationFn: () =>
-      unwrap(api.post<{ returned: true }>(`/api/v1/deposits/${lease.id}/return`, { returnDate: new Date().toISOString() })),
+      unwrap(
+        api.post<{ returned: true }>(`/api/v1/deposits/${lease.id}/return`, {
+          returnDate: new Date().toISOString(),
+        }),
+      ),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['deposit-timeline', lease.id] })
       queryClient.invalidateQueries({ queryKey: ['lease', lease.id] })
@@ -636,9 +644,12 @@ function DepositTab({ lease }: { lease: Lease }): React.ReactElement {
 
   if (!timeline) return <div className="text-center py-8 text-base-content/60">Aucune donnée</div>
 
-  const canCollect = lease.depositStatus === 'pending' && lease.depositAmount != null && lease.depositAmount > 0
-  const canReturn = lease.depositStatus === 'collected' || lease.depositStatus === 'partially_returned'
-  const isReturned = lease.depositStatus === 'returned' || lease.depositStatus === 'partially_returned'
+  const canCollect =
+    lease.depositStatus === 'pending' && lease.depositAmount != null && lease.depositAmount > 0
+  const canReturn =
+    lease.depositStatus === 'collected' || lease.depositStatus === 'partially_returned'
+  const isReturned =
+    lease.depositStatus === 'returned' || lease.depositStatus === 'partially_returned'
 
   return (
     <div className="space-y-6">
@@ -646,16 +657,32 @@ function DepositTab({ lease }: { lease: Lease }): React.ReactElement {
         <div className="stat">
           <div className="stat-title">Dépôt de garantie</div>
           <div className="stat-value text-2xl">{formatCurrency(timeline.depositAmount)}</div>
-          <div className="stat-desc"><DepositStatusBadge status={timeline.depositStatus as 'pending' | 'collected' | 'returned' | 'partially_returned'} /></div>
+          <div className="stat-desc">
+            <DepositStatusBadge
+              status={
+                timeline.depositStatus as
+                  | 'pending'
+                  | 'collected'
+                  | 'returned'
+                  | 'partially_returned'
+              }
+            />
+          </div>
         </div>
         <div className="stat">
           <div className="stat-title">Retenues</div>
-          <div className="stat-value text-2xl text-error">{formatCurrency(timeline.deductionsTotal)}</div>
-          <div className="stat-desc">{deductions.length} retenue{deductions.length !== 1 ? 's' : ''}</div>
+          <div className="stat-value text-2xl text-error">
+            {formatCurrency(timeline.deductionsTotal)}
+          </div>
+          <div className="stat-desc">
+            {deductions.length} retenue{deductions.length !== 1 ? 's' : ''}
+          </div>
         </div>
         <div className="stat">
           <div className="stat-title">Restitution nette</div>
-          <div className="stat-value text-2xl text-success">{formatCurrency(timeline.netReturn)}</div>
+          <div className="stat-value text-2xl text-success">
+            {formatCurrency(timeline.netReturn)}
+          </div>
         </div>
         <div className="stat">
           <div className="stat-title">Délai légal</div>
@@ -685,7 +712,11 @@ function DepositTab({ lease }: { lease: Lease }): React.ReactElement {
             disabled={collectMutation.isPending}
             onClick={() => collectMutation.mutate()}
           >
-            {collectMutation.isPending ? <span className="loading loading-spinner loading-sm" /> : <PiggyBank className="w-4 h-4" />}
+            {collectMutation.isPending ? (
+              <span className="loading loading-spinner loading-sm" />
+            ) : (
+              <PiggyBank className="w-4 h-4" />
+            )}
             Encaisser le dépôt
           </button>
         )}
@@ -696,7 +727,11 @@ function DepositTab({ lease }: { lease: Lease }): React.ReactElement {
             disabled={returnMutation.isPending}
             onClick={() => returnMutation.mutate()}
           >
-            {returnMutation.isPending ? <span className="loading loading-spinner loading-sm" /> : <CheckCircle2 className="w-4 h-4" />}
+            {returnMutation.isPending ? (
+              <span className="loading loading-spinner loading-sm" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4" />
+            )}
             Restituer
           </button>
         )}
@@ -707,7 +742,11 @@ function DepositTab({ lease }: { lease: Lease }): React.ReactElement {
             disabled={pdfMutation.isPending}
             onClick={() => pdfMutation.mutate()}
           >
-            {pdfMutation.isPending ? <span className="loading loading-spinner loading-sm" /> : <FileText className="w-4 h-4" />}
+            {pdfMutation.isPending ? (
+              <span className="loading loading-spinner loading-sm" />
+            ) : (
+              <FileText className="w-4 h-4" />
+            )}
             Télécharger l'accusé de restitution
           </button>
         )}
@@ -742,7 +781,9 @@ function DepositTab({ lease }: { lease: Lease }): React.ReactElement {
                 onChange={(e) => setNewCategory(e.target.value)}
               >
                 {CATEGORY_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>{o.label}</option>
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
                 ))}
               </select>
               <input
@@ -789,7 +830,10 @@ function DepositTab({ lease }: { lease: Lease }): React.ReactElement {
             <h3 className="font-semibold mb-2">Suggestions depuis l'état des lieux de sortie</h3>
             <div className="space-y-2">
               {suggestionsQuery.data.map((s) => (
-                <div key={s.itemId} className="flex items-center justify-between p-2 bg-base-200 rounded-lg">
+                <div
+                  key={s.itemId}
+                  className="flex items-center justify-between p-2 bg-base-200 rounded-lg"
+                >
                   <div>
                     <span className="font-medium">{s.itemName}</span>
                     <span className="text-xs text-base-content/60 ml-2">({s.roomName})</span>
@@ -843,7 +887,11 @@ function DepositTab({ lease }: { lease: Lease }): React.ReactElement {
               <tbody>
                 {deductions.map((d) => (
                   <tr key={d.id}>
-                    <td><span className="badge badge-sm badge-outline">{CATEGORY_OPTIONS.find((o) => o.value === d.category)?.label ?? d.category}</span></td>
+                    <td>
+                      <span className="badge badge-sm badge-outline">
+                        {CATEGORY_OPTIONS.find((o) => o.value === d.category)?.label ?? d.category}
+                      </span>
+                    </td>
                     <td className="text-sm">{d.description}</td>
                     <td className="text-sm text-error">{formatCurrency(d.amount)}</td>
                     <td className="text-right">
@@ -860,8 +908,12 @@ function DepositTab({ lease }: { lease: Lease }): React.ReactElement {
               </tbody>
               <tfoot>
                 <tr>
-                  <td colSpan={2} className="font-semibold">Total</td>
-                  <td className="font-semibold text-error">{formatCurrency(timeline.deductionsTotal)}</td>
+                  <td colSpan={2} className="font-semibold">
+                    Total
+                  </td>
+                  <td className="font-semibold text-error">
+                    {formatCurrency(timeline.deductionsTotal)}
+                  </td>
                   <td />
                 </tr>
               </tfoot>
@@ -880,7 +932,9 @@ function DepositTab({ lease }: { lease: Lease }): React.ReactElement {
               {timeline.events.map((event, i) => (
                 <li key={i}>
                   {i > 0 && <hr />}
-                  <div className={`timeline-middle ${event.type === 'returned' ? 'text-success' : event.type === 'deduction_added' ? 'text-error' : 'text-primary'}`}>
+                  <div
+                    className={`timeline-middle ${event.type === 'returned' ? 'text-success' : event.type === 'deduction_added' ? 'text-error' : 'text-primary'}`}
+                  >
                     {event.type === 'collected' && <PiggyBank className="w-4 h-4" />}
                     {event.type === 'return_deadline' && <Clock className="w-4 h-4" />}
                     {event.type === 'deduction_added' && <XCircle className="w-4 h-4" />}
@@ -889,7 +943,9 @@ function DepositTab({ lease }: { lease: Lease }): React.ReactElement {
                   <div className="timeline-end timeline-box border-base-300">
                     <div className="text-sm font-semibold">{event.label}</div>
                     <div className="text-xs text-base-content/60">{formatDate(event.date)}</div>
-                    {event.details && <div className="text-xs text-base-content/50 mt-1">{event.details}</div>}
+                    {event.details && (
+                      <div className="text-xs text-base-content/50 mt-1">{event.details}</div>
+                    )}
                   </div>
                   {i < timeline.events.length - 1 && <hr />}
                 </li>

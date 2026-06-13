@@ -1008,7 +1008,7 @@ export async function generateDepositReturnPdf(data: {
     doc.on('error', reject)
 
     const fmtEuro = (cents: number) => `${(cents / 100).toFixed(2)} €`
-    const fmtDate = (d: Date | null) => d ? new Date(d).toLocaleDateString('fr-FR') : 'N/A'
+    const fmtDate = (d: Date | null) => (d ? new Date(d).toLocaleDateString('fr-FR') : 'N/A')
 
     doc.fontSize(18).font('Helvetica-Bold')
     doc.text('Accusé de restitution du dépôt de garantie', { align: 'center' })
@@ -1033,7 +1033,9 @@ export async function generateDepositReturnPdf(data: {
     doc.moveDown(0.5)
 
     doc.font('Helvetica-Bold').text('Bail :')
-    doc.font('Helvetica').text(`Du ${fmtDate(data.leaseStartDate)} au ${fmtDate(data.leaseEndDate)}`)
+    doc
+      .font('Helvetica')
+      .text(`Du ${fmtDate(data.leaseStartDate)} au ${fmtDate(data.leaseEndDate)}`)
     doc.moveDown(1)
 
     doc.font('Helvetica-Bold').fontSize(11)
@@ -1070,10 +1072,9 @@ export async function generateDepositReturnPdf(data: {
 
     doc.moveDown(2)
     doc.fontSize(7).font('Helvetica-Oblique')
-    doc.text(
-      `Document généré par LocaGest le ${new Date().toLocaleDateString('fr-FR')}`,
-      { align: 'center' },
-    )
+    doc.text(`Document généré par LocaGest le ${new Date().toLocaleDateString('fr-FR')}`, {
+      align: 'center',
+    })
 
     doc.end()
   })

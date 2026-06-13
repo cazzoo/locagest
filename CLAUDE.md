@@ -74,13 +74,22 @@ When implementing a new feature:
 
 FEATURES.md is the single source of truth for what the application does. It should be detailed enough that a new developer can understand the full feature set without reading code.
 
+## E2E Testing
+
+- /e2e tests should be updated for each features changes (new, update, removal)
+- Tests should be written in a way that they can be run in parallel
+- Tests should be idempotent and not rely on external state
+- Tests should be fast and not require waiting for external services
+- Consider feature implementation using BDD - Write all tests first, implement, run test and fix implementation until test passes 
+- Prefer feature test using E2E framework rather than AI agent live test during implementation
+
 ## Seed Data
 
 - Dev seed runs automatically on startup (non-production) after migration
 - Idempotent — can be re-run safely
 - Located at `apps/server/src/services/seed.ts` (~1600 lines)
-- Covers 16+ entity types with realistic French rental data
-- When adding new features, always review and update seed data to match
+- Covers all entity types with realistic French rental data
+- When adding new or changing features, always review and update seed data to match
 
 ## Environment
 

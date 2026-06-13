@@ -469,29 +469,92 @@ const CHANNEL_ICONS: Record<NotifChannel, React.ReactNode> = {
   webhook: <Webhook className="w-4 h-4" />,
 }
 
-const CHANNEL_FIELDS: Record<NotifChannel, { key: string; label: string; type: string; placeholder: string; required: boolean }[]> = {
+const CHANNEL_FIELDS: Record<
+  NotifChannel,
+  { key: string; label: string; type: string; placeholder: string; required: boolean }[]
+> = {
   email: [
-    { key: 'host', label: 'Hôte SMTP', type: 'text', placeholder: 'smtp.example.com', required: true },
+    {
+      key: 'host',
+      label: 'Hôte SMTP',
+      type: 'text',
+      placeholder: 'smtp.example.com',
+      required: true,
+    },
     { key: 'port', label: 'Port', type: 'number', placeholder: '587', required: false },
     { key: 'secure', label: 'SSL/TLS', type: 'checkbox', placeholder: '', required: false },
-    { key: 'user', label: 'Utilisateur', type: 'text', placeholder: 'user@example.com', required: true },
-    { key: 'pass', label: 'Mot de passe', type: 'password', placeholder: '••••••••', required: true },
-    { key: 'from', label: 'Adresse expéditeur', type: 'text', placeholder: 'locagest@example.com', required: true },
+    {
+      key: 'user',
+      label: 'Utilisateur',
+      type: 'text',
+      placeholder: 'user@example.com',
+      required: true,
+    },
+    {
+      key: 'pass',
+      label: 'Mot de passe',
+      type: 'password',
+      placeholder: '••••••••',
+      required: true,
+    },
+    {
+      key: 'from',
+      label: 'Adresse expéditeur',
+      type: 'text',
+      placeholder: 'locagest@example.com',
+      required: true,
+    },
   ],
   ntfy: [
-    { key: 'url', label: 'URL du serveur', type: 'text', placeholder: 'https://ntfy.sh', required: true },
+    {
+      key: 'url',
+      label: 'URL du serveur',
+      type: 'text',
+      placeholder: 'https://ntfy.sh',
+      required: true,
+    },
     { key: 'topic', label: 'Topic', type: 'text', placeholder: 'locagest-alerts', required: true },
-    { key: 'token', label: 'Token (optionnel)', type: 'password', placeholder: '••••••••', required: false },
+    {
+      key: 'token',
+      label: 'Token (optionnel)',
+      type: 'password',
+      placeholder: '••••••••',
+      required: false,
+    },
     { key: 'priority', label: 'Priorité', type: 'text', placeholder: 'default', required: false },
   ],
   gotify: [
-    { key: 'url', label: 'URL du serveur', type: 'text', placeholder: 'https://gotify.example.com', required: true },
-    { key: 'token', label: 'Token d\'application', type: 'password', placeholder: '••••••••', required: true },
+    {
+      key: 'url',
+      label: 'URL du serveur',
+      type: 'text',
+      placeholder: 'https://gotify.example.com',
+      required: true,
+    },
+    {
+      key: 'token',
+      label: "Token d'application",
+      type: 'password',
+      placeholder: '••••••••',
+      required: true,
+    },
     { key: 'priority', label: 'Priorité', type: 'number', placeholder: '5', required: false },
   ],
   webhook: [
-    { key: 'url', label: 'URL du webhook', type: 'url', placeholder: 'https://hooks.example.com/...', required: true },
-    { key: 'secret', label: 'Secret (optionnel)', type: 'password', placeholder: '••••••••', required: false },
+    {
+      key: 'url',
+      label: 'URL du webhook',
+      type: 'url',
+      placeholder: 'https://hooks.example.com/...',
+      required: true,
+    },
+    {
+      key: 'secret',
+      label: 'Secret (optionnel)',
+      type: 'password',
+      placeholder: '••••••••',
+      required: false,
+    },
   ],
 }
 
@@ -550,10 +613,16 @@ function NotificationsTab(): React.ReactElement {
 
   const checkMutation = useMutation({
     mutationFn: () =>
-      unwrap(api.post<{ rentLate: number; documentExpiry: number; leaseEvents: number }>('/api/v1/notifications/check')),
+      unwrap(
+        api.post<{ rentLate: number; documentExpiry: number; leaseEvents: number }>(
+          '/api/v1/notifications/check',
+        ),
+      ),
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['notification-logs'] })
-      setSuccess(`Vérifications : ${data.rentLate} retards, ${data.documentExpiry} documents, ${data.leaseEvents} baux`)
+      setSuccess(
+        `Vérifications : ${data.rentLate} retards, ${data.documentExpiry} documents, ${data.leaseEvents} baux`,
+      )
       setTimeout(() => setSuccess(null), 5000)
     },
     onError: (err) => {
@@ -594,12 +663,18 @@ function NotificationsTab(): React.ReactElement {
           </button>
         </div>
       )}
-      {success && <div className="alert alert-success"><span>{success}</span></div>}
+      {success && (
+        <div className="alert alert-success">
+          <span>{success}</span>
+        </div>
+      )}
 
       <div className="flex justify-between items-center">
         <div>
           <h2 className="text-lg font-semibold">Canaux de notification</h2>
-          <p className="text-sm text-base-content/60">Configurez les canaux pour les alertes automatiques</p>
+          <p className="text-sm text-base-content/60">
+            Configurez les canaux pour les alertes automatiques
+          </p>
         </div>
         <div className="flex gap-2">
           <button
@@ -609,14 +684,18 @@ function NotificationsTab(): React.ReactElement {
             onClick={() => checkMutation.mutate()}
             title="Vérifier les alertes en attente"
           >
-            {checkMutation.isPending ? <span className="loading loading-spinner loading-sm" /> : <RefreshCw className="w-4 h-4" />}
+            {checkMutation.isPending ? (
+              <span className="loading loading-spinner loading-sm" />
+            ) : (
+              <RefreshCw className="w-4 h-4" />
+            )}
             Vérifier
           </button>
           <div className="dropdown dropdown-end">
             <div tabIndex={0} role="button" className="btn btn-primary btn-sm">
               <Plus className="w-4 h-4" /> Ajouter
             </div>
-            <ul tabIndex={0} className="dropdown-content menu bg-base-100 rounded-box z-10 w-52 p-2 shadow border border-base-300">
+            <ul className="dropdown-content menu bg-base-100 rounded-box z-10 w-52 p-2 shadow border border-base-300">
               {(['email', 'ntfy', 'gotify', 'webhook'] as const).map((ch) => (
                 <li key={ch}>
                   <button type="button" onClick={() => startEdit(ch)}>
@@ -650,10 +729,11 @@ function NotificationsTab(): React.ReactElement {
                     <div>
                       <h3 className="font-semibold">{CHANNEL_LABELS[cfg.channel]}</h3>
                       <p className="text-xs text-base-content/60">
-                        {cfg.channel === 'email' && (cfg.config['host'] as string ?? '')}
-                        {cfg.channel === 'ntfy' && `${cfg.config['url'] as string ?? ''}/${cfg.config['topic'] as string ?? ''}`}
-                        {cfg.channel === 'gotify' && (cfg.config['url'] as string ?? '')}
-                        {cfg.channel === 'webhook' && (cfg.config['url'] as string ?? '')}
+                        {cfg.channel === 'email' && ((cfg.config.host as string) ?? '')}
+                        {cfg.channel === 'ntfy' &&
+                          `${(cfg.config.url as string) ?? ''}/${(cfg.config.topic as string) ?? ''}`}
+                        {cfg.channel === 'gotify' && ((cfg.config.url as string) ?? '')}
+                        {cfg.channel === 'webhook' && ((cfg.config.url as string) ?? '')}
                       </p>
                     </div>
                   </div>
@@ -707,7 +787,9 @@ function NotificationsTab(): React.ReactElement {
             <span className="loading loading-spinner loading-sm text-primary" />
           </div>
         ) : logs.length === 0 ? (
-          <p className="text-sm text-base-content/60 text-center py-4">Aucune notification envoyée</p>
+          <p className="text-sm text-base-content/60 text-center py-4">
+            Aucune notification envoyée
+          </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="table table-sm">
@@ -722,15 +804,25 @@ function NotificationsTab(): React.ReactElement {
               <tbody>
                 {logs.map((log) => (
                   <tr key={log.id}>
-                    <td><span className="badge badge-sm badge-outline">{log.channel}</span></td>
+                    <td>
+                      <span className="badge badge-sm badge-outline">{log.channel}</span>
+                    </td>
                     <td className="text-sm">{log.title}</td>
                     <td>
-                      <span className={`badge badge-sm ${log.status === 'sent' ? 'badge-success' : 'badge-error'}`}>
+                      <span
+                        className={`badge badge-sm ${log.status === 'sent' ? 'badge-success' : 'badge-error'}`}
+                      >
                         {log.status === 'sent' ? 'Envoyé' : 'Échoué'}
                       </span>
                     </td>
                     <td className="text-xs text-base-content/60">
-                      {new Date(log.sentAt).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                      {new Date(log.sentAt).toLocaleDateString('fr-FR', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
                     </td>
                   </tr>
                 ))}
@@ -786,20 +878,24 @@ function ChannelEditForm({
       }
 
       if (configId) {
-        return unwrap(api.patch<{ ok: true }>(`/api/v1/notifications/config/${configId}`, { config }))
+        return unwrap(
+          api.patch<{ ok: true }>(`/api/v1/notifications/config/${configId}`, { config }),
+        )
       }
-      return unwrap(api.post<NotifChannelConfig>('/api/v1/notifications/config', {
-        channel,
-        enabled: existing?.enabled ?? false,
-        config,
-      }))
+      return unwrap(
+        api.post<NotifChannelConfig>('/api/v1/notifications/config', {
+          channel,
+          enabled: existing?.enabled ?? false,
+          config,
+        }),
+      )
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['notification-configs'] })
       onBack()
     },
     onError: (err) => {
-      setError(err instanceof Error ? err.message : 'Erreur lors de l\'enregistrement')
+      setError(err instanceof Error ? err.message : "Erreur lors de l'enregistrement")
     },
   })
 
@@ -808,40 +904,54 @@ function ChannelEditForm({
       <div className="card-body">
         <div className="flex items-center gap-2 mb-4">
           {CHANNEL_ICONS[channel]}
-          <h2 className="card-title">{configId ? 'Modifier' : 'Configurer'} {CHANNEL_LABELS[channel]}</h2>
+          <h2 className="card-title">
+            {configId ? 'Modifier' : 'Configurer'} {CHANNEL_LABELS[channel]}
+          </h2>
         </div>
 
         {error && (
           <div className="alert alert-error mb-4">
             <span>{error}</span>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setError(null)}>Fermer</button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setError(null)}>
+              Fermer
+            </button>
           </div>
         )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {fields.map((f) => (
-            <div key={f.key} className={`form-control ${f.type === 'checkbox' ? 'flex-row items-center gap-3' : ''}`}>
+            <div
+              key={f.key}
+              className={`form-control ${f.type === 'checkbox' ? 'flex-row items-center gap-3' : ''}`}
+            >
               {f.type === 'checkbox' ? (
                 <>
                   <input
                     type="checkbox"
                     className="checkbox checkbox-sm checkbox-primary"
                     defaultChecked={existing ? Boolean(existing.config[f.key]) : false}
-                    onChange={(e) => setFormValues((prev) => ({ ...prev, [f.key]: e.target.checked ? 'on' : '' }))}
+                    onChange={(e) =>
+                      setFormValues((prev) => ({ ...prev, [f.key]: e.target.checked ? 'on' : '' }))
+                    }
                   />
                   <span className="label-text">{f.label}</span>
                 </>
               ) : (
                 <>
                   <label className="label">
-                    <span className="label-text">{f.label}{f.required && <span className="text-error"> *</span>}</span>
+                    <span className="label-text">
+                      {f.label}
+                      {f.required && <span className="text-error"> *</span>}
+                    </span>
                   </label>
                   <input
                     type={f.type}
                     className="input input-bordered w-full"
                     placeholder={f.placeholder}
                     value={formValues[f.key] ?? ''}
-                    onChange={(e) => setFormValues((prev) => ({ ...prev, [f.key]: e.target.value }))}
+                    onChange={(e) =>
+                      setFormValues((prev) => ({ ...prev, [f.key]: e.target.value }))
+                    }
                   />
                 </>
               )}

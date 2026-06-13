@@ -1,5 +1,15 @@
 import { getDb } from '@locagest/db'
-import { depositDeductions, inventories, inventoryItems, inventoryRooms, leases, owners, properties, propertyOwners, tenants } from '@locagest/db/schema'
+import {
+  depositDeductions,
+  inventories,
+  inventoryItems,
+  inventoryRooms,
+  leases,
+  owners,
+  properties,
+  propertyOwners,
+  tenants,
+} from '@locagest/db/schema'
 import { and, eq } from 'drizzle-orm'
 import { generateId } from '../lib/utils.ts'
 
@@ -85,11 +95,7 @@ export async function getDepositTimeline(leaseId: string): Promise<{
   daysRemaining: number | null
 }> {
   const db = getDb()
-  const [lease] = await db
-    .select()
-    .from(leases)
-    .where(eq(leases.id, leaseId))
-    .limit(1)
+  const [lease] = await db.select().from(leases).where(eq(leases.id, leaseId)).limit(1)
 
   if (!lease) throw new Error('Bail introuvable')
 
@@ -140,9 +146,10 @@ export async function getDepositTimeline(leaseId: string): Promise<{
       type: 'returned',
       date: lease.depositReturnDate,
       label: 'Dépôt de garantie restitué',
-      details: deductionsTotal > 0
-        ? `Restitué : ${(netReturn / 100).toFixed(2)} € (retenues : ${(deductionsTotal / 100).toFixed(2)} €)`
-        : `${(depositAmount / 100).toFixed(2)} €`,
+      details:
+        deductionsTotal > 0
+          ? `Restitué : ${(netReturn / 100).toFixed(2)} € (retenues : ${(deductionsTotal / 100).toFixed(2)} €)`
+          : `${(depositAmount / 100).toFixed(2)} €`,
     })
   }
 
@@ -151,7 +158,11 @@ export async function getDepositTimeline(leaseId: string): Promise<{
   let returnDeadline: Date | null = null
   let daysRemaining: number | null = null
 
-  if (lease.depositStatus !== 'pending' && lease.depositStatus !== 'returned' && !(lease.depositStatus === 'partially_returned')) {
+  if (
+    lease.depositStatus !== 'pending' &&
+    lease.depositStatus !== 'returned' &&
+    !(lease.depositStatus === 'partially_returned')
+  ) {
     const leaseEnd = lease.endDate ?? lease.terminationDate
     if (leaseEnd) {
       const hasDeductions = deductionsTotal > 0
@@ -187,23 +198,14 @@ export async function suggestDeductionsFromInventory(leaseId: string): Promise<
   }[]
 > {
   const db = getDb()
-  const [lease] = await db
-    .select()
-    .from(leases)
-    .where(eq(leases.id, leaseId))
-    .limit(1)
+  const [lease] = await db.select().from(leases).where(eq(leases.id, leaseId)).limit(1)
 
   if (!lease) return []
 
   const [exitInventory] = await db
     .select()
     .from(inventories)
-    .where(
-      and(
-        eq(inventories.leaseId, lease.id),
-        eq(inventories.type, 'exit'),
-      ),
-    )
+    .where(and(eq(inventories.leaseId, lease.id), eq(inventories.type, 'exit')))
     .limit(1)
 
   if (!exitInventory) return []
@@ -226,12 +228,7 @@ export async function suggestDeductionsFromInventory(leaseId: string): Promise<
     const items = await db
       .select()
       .from(inventoryItems)
-      .where(
-        and(
-          eq(inventoryItems.roomId, room.id),
-          eq(inventoryItems.requiresRepair, true),
-        ),
-      )
+      .where(and(eq(inventoryItems.roomId, room.id), eq(inventoryItems.requiresRepair, true)))
 
     for (const item of items) {
       damagedItems.push({
@@ -270,9 +267,8 @@ export async function returnDeposit(leaseId: string, returnDate: Date): Promise<
     .limit(1)
 
   const depositAmount = lease?.depositAmount ?? 0
-  const status = totalDeductions > 0 && totalDeductions < depositAmount
-    ? 'partially_returned'
-    : 'returned'
+  const status =
+    totalDeductions > 0 && totalDeductions < depositAmount ? 'partially_returned' : 'returned'
 
   await db
     .update(leases)
@@ -301,19 +297,11 @@ export async function getDepositReturnLetterData(leaseId: string): Promise<{
   hasDeductions: boolean
 }> {
   const db = getDb()
-  const [lease] = await db
-    .select()
-    .from(leases)
-    .where(eq(leases.id, leaseId))
-    .limit(1)
+  const [lease] = await db.select().from(leases).where(eq(leases.id, leaseId)).limit(1)
 
   if (!lease) throw new Error('Bail introuvable')
 
-  const [tenant] = await db
-    .select()
-    .from(tenants)
-    .where(eq(tenants.id, lease.tenantId))
-    .limit(1)
+  const [tenant] = await db.select().from(tenants).where(eq(tenants.id, lease.tenantId)).limit(1)
 
   const [property] = await db
     .select()
@@ -331,12 +319,7 @@ export async function getDepositReturnLetterData(leaseId: string): Promise<{
   const [primaryOwnership] = await db
     .select()
     .from(propertyOwners)
-    .where(
-      and(
-        eq(propertyOwners.propertyId, property.id),
-        eq(propertyOwners.isPrimary, true),
-      ),
-    )
+    .where(and(eq(propertyOwners.propertyId, property.id), eq(propertyOwners.isPrimary, true)))
     .limit(1)
 
   let landlordName = property.name

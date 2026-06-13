@@ -138,7 +138,7 @@ export async function updateLetter(
   const now = new Date()
 
   const [existing] = await db.select().from(letters).where(eq(letters.id, id)).limit(1)
-  if (!existing || existing.status !== 'draft') return null
+  if (existing?.status !== 'draft') return null
 
   const [updated] = await db
     .update(letters)
@@ -153,7 +153,7 @@ export async function deleteLetter(id: string): Promise<boolean> {
   const db = getDb()
 
   const [existing] = await db.select().from(letters).where(eq(letters.id, id)).limit(1)
-  if (!existing || existing.status !== 'draft') return false
+  if (existing?.status !== 'draft') return false
 
   await db.delete(letters).where(eq(letters.id, id))
   return true
