@@ -57,16 +57,11 @@ depositRoutes.get('/:leaseId/suggest-deductions', requireAuth, async (c) => {
   return c.json({ ok: true, data: suggestions })
 })
 
-depositRoutes.post(
-  '/:leaseId/collect',
-  requireAuth,
-  requireRole('admin', 'manager'),
-  async (c) => {
-    const leaseId = c.req.param('leaseId')
-    await depositService.collectDeposit(leaseId)
-    return c.json({ ok: true, data: { collected: true } })
-  },
-)
+depositRoutes.post('/:leaseId/collect', requireAuth, requireRole('admin', 'manager'), async (c) => {
+  const leaseId = c.req.param('leaseId')
+  await depositService.collectDeposit(leaseId)
+  return c.json({ ok: true, data: { collected: true } })
+})
 
 depositRoutes.post(
   '/:leaseId/return',

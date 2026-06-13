@@ -3,6 +3,7 @@ import { rentPaymentCreateSchema, rentPaymentUpdateSchema } from '@locagest/shar
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { requireAuth, requireRole } from '../middleware/auth.ts'
+import * as auditService from '../services/audit.ts'
 import * as rentService from '../services/rent-payments.ts'
 
 const rentRoutes = new Hono()
@@ -39,6 +40,15 @@ rentRoutes.post(
   async (c) => {
     const input = c.req.valid('json')
     const payment = await rentService.createRentPayment(input)
+    const user = c.get('user') as { id: string; name: string } | null
+    await auditService.logAction({
+      action: 'create',
+      entityType: 'rent_payment',
+      entityId: payment.id,
+      actorId: user?.id,
+      actorName: user?.name,
+      details: `Pointage de loyer (${input.periodMonth}/${input.periodYear})`,
+    })
     return c.json({ ok: true, data: payment }, 201)
   },
 )
@@ -58,6 +68,15 @@ rentRoutes.put(
         404,
       )
     }
+    const user = c.get('user') as { id: string; name: string } | null
+    await auditService.logAction({
+      action: 'update',
+      entityType: 'rent_payment',
+      entityId: id,
+      actorId: user?.id,
+      actorName: user?.name,
+      details: 'Mise à jour de paiement de loyer',
+    })
     return c.json({ ok: true, data: payment })
   },
 )
@@ -76,6 +95,15 @@ rentRoutes.post(
   async (c) => {
     const { year, month } = c.req.valid('json')
     const created = await rentService.generateMonthlyPayments(year, month)
+    const user = c.get('user') as { id: string; name: string } | null
+    await auditService.logAction({
+      action: 'generate',
+      entityType: 'rent_payment',
+      entityId: 'batch',
+      actorId: user?.id,
+      actorName: user?.name,
+      details: `Génération des paiements mensuels ${month}/${year} (${created.length} loyers)`,
+    })
     return c.json({ ok: true, data: created }, 201)
   },
 )
@@ -87,6 +115,15 @@ rentRoutes.post('/detect-late', requireAuth, requireRole('admin', 'manager'), as
 
 rentRoutes.delete('/:id', requireAuth, requireRole('admin', 'manager'), async (c) => {
   const id = c.req.param('id')
+  const user = c.get('user') as { id: string; name: string } | null
+  await auditService.logAction({
+    action: 'delete',
+    entityType: 'rent_payment',
+    entityId: id,
+    actorId: user?.id,
+    actorName: user?.name,
+    details: 'Suppression de paiement de loyer',
+  })
   await rentService.deleteRentPayment(id)
   return c.json({ ok: true, data: null })
 })

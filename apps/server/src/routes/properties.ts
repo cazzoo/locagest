@@ -3,6 +3,7 @@ import { propertyCreateSchema, propertyUpdateSchema } from '@locagest/shared'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { requireAuth, requireRole } from '../middleware/auth.ts'
+import * as auditService from '../services/audit.ts'
 import * as propertyService from '../services/properties.ts'
 
 const propertiesRoutes = new Hono()
@@ -32,6 +33,15 @@ propertiesRoutes.post(
   async (c) => {
     const input = c.req.valid('json')
     const property = await propertyService.createProperty(input)
+    const user = c.get('user') as { id: string; name: string } | null
+    await auditService.logAction({
+      action: 'create',
+      entityType: 'property',
+      entityId: property.id,
+      actorId: user?.id,
+      actorName: user?.name,
+      details: `Création de la propriété "${property.name}"`,
+    })
     return c.json({ ok: true, data: property }, 201)
   },
 )
@@ -54,12 +64,30 @@ propertiesRoutes.put(
         404,
       )
     }
+    const user = c.get('user') as { id: string; name: string } | null
+    await auditService.logAction({
+      action: 'update',
+      entityType: 'property',
+      entityId: id,
+      actorId: user?.id,
+      actorName: user?.name,
+      details: `Mise à jour de la propriété "${property.name}"`,
+    })
     return c.json({ ok: true, data: property })
   },
 )
 
 propertiesRoutes.delete('/:id', requireAuth, requireRole('admin', 'manager'), async (c) => {
   const id = c.req.param('id')
+  const user = c.get('user') as { id: string; name: string } | null
+  await auditService.logAction({
+    action: 'delete',
+    entityType: 'property',
+    entityId: id,
+    actorId: user?.id,
+    actorName: user?.name,
+    details: 'Suppression de propriété',
+  })
   await propertyService.deleteProperty(id)
   return c.json({ ok: true, data: null })
 })

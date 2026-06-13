@@ -3,9 +3,16 @@ import { leaseCreateSchema, leaseUpdateSchema } from '@locagest/shared'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { requireAuth, requireRole } from '../middleware/auth.ts'
+import * as auditService from '../services/audit.ts'
 import * as leaseContractService from '../services/lease-contract.ts'
 import * as leaseService from '../services/leases.ts'
 import { generateLeaseContractPdf } from '../services/pdf-generator.ts'
+
+function actorFromContext(c: {
+  get: (key: string) => unknown
+}): { id: string; name: string } | null {
+  return c.get('user') as { id: string; name: string } | null
+}
 
 const leaseActionSchema = z.object({
   reason: z.string().min(1, 'La raison est requise'),
@@ -45,6 +52,15 @@ leaseRoutes.post(
   async (c) => {
     const input = c.req.valid('json')
     const lease = await leaseService.createLease(input)
+    const user = actorFromContext(c)
+    await auditService.logAction({
+      action: 'create',
+      entityType: 'lease',
+      entityId: lease.id,
+      actorId: user?.id,
+      actorName: user?.name,
+      details: `Création du bail ${lease.leaseRef ?? lease.id}`,
+    })
     return c.json({ ok: true, data: lease }, 201)
   },
 )
@@ -61,6 +77,15 @@ leaseRoutes.put(
     if (!lease) {
       return c.json({ ok: false, error: { code: 'NOT_FOUND', message: 'Bail introuvable' } }, 404)
     }
+    const user = actorFromContext(c)
+    await auditService.logAction({
+      action: 'update',
+      entityType: 'lease',
+      entityId: id,
+      actorId: user?.id,
+      actorName: user?.name,
+      details: `Mise à jour du bail ${lease.leaseRef ?? id}`,
+    })
     return c.json({ ok: true, data: lease })
   },
 )
@@ -72,6 +97,15 @@ leaseRoutes.post('/:id/activate', requireAuth, requireRole('admin', 'manager'), 
     if (!lease) {
       return c.json({ ok: false, error: { code: 'NOT_FOUND', message: 'Bail introuvable' } }, 404)
     }
+    const user = actorFromContext(c)
+    await auditService.logAction({
+      action: 'activate',
+      entityType: 'lease',
+      entityId: id,
+      actorId: user?.id,
+      actorName: user?.name,
+      details: `Activation du bail ${lease.leaseRef ?? id}`,
+    })
     return c.json({ ok: true, data: lease })
   } catch (err) {
     const message = err instanceof Error ? err.message : "Erreur lors de l'activation"
@@ -92,6 +126,15 @@ leaseRoutes.post(
       if (!lease) {
         return c.json({ ok: false, error: { code: 'NOT_FOUND', message: 'Bail introuvable' } }, 404)
       }
+      const user = actorFromContext(c)
+      await auditService.logAction({
+        action: 'terminate',
+        entityType: 'lease',
+        entityId: id,
+        actorId: user?.id,
+        actorName: user?.name,
+        details: `Résiliation du bail ${lease.leaseRef ?? id} : ${reason}`,
+      })
       return c.json({ ok: true, data: lease })
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Erreur lors de la résiliation'
@@ -118,6 +161,15 @@ leaseRoutes.post(
       if (!lease) {
         return c.json({ ok: false, error: { code: 'NOT_FOUND', message: 'Bail introuvable' } }, 404)
       }
+      const user = actorFromContext(c)
+      await auditService.logAction({
+        action: 'renew',
+        entityType: 'lease',
+        entityId: lease.id,
+        actorId: user?.id,
+        actorName: user?.name,
+        details: `Renouvellement du bail ${lease.leaseRef ?? lease.id}`,
+      })
       return c.json({ ok: true, data: lease }, 201)
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Erreur lors du renouvellement'
@@ -137,6 +189,15 @@ leaseRoutes.post(
       if (!lease) {
         return c.json({ ok: false, error: { code: 'NOT_FOUND', message: 'Bail introuvable' } }, 404)
       }
+      const user = actorFromContext(c)
+      await auditService.logAction({
+        action: 'collect_deposit',
+        entityType: 'lease',
+        entityId: id,
+        actorId: user?.id,
+        actorName: user?.name,
+        details: `Encaissement du dépôt de garantie`,
+      })
       return c.json({ ok: true, data: lease })
     } catch (err) {
       const message = err instanceof Error ? err.message : "Erreur lors de l'encaissement"
@@ -163,6 +224,15 @@ leaseRoutes.post(
       if (!lease) {
         return c.json({ ok: false, error: { code: 'NOT_FOUND', message: 'Bail introuvable' } }, 404)
       }
+      const user = actorFromContext(c)
+      await auditService.logAction({
+        action: 'return_deposit',
+        entityType: 'lease',
+        entityId: id,
+        actorId: user?.id,
+        actorName: user?.name,
+        details: `Restitution du dépôt de garantie`,
+      })
       return c.json({ ok: true, data: lease })
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Erreur lors de la restitution'
@@ -208,6 +278,15 @@ leaseRoutes.post(
 
 leaseRoutes.delete('/:id', requireAuth, requireRole('admin', 'manager'), async (c) => {
   const id = c.req.param('id')
+  const user = actorFromContext(c)
+  await auditService.logAction({
+    action: 'delete',
+    entityType: 'lease',
+    entityId: id,
+    actorId: user?.id,
+    actorName: user?.name,
+    details: 'Suppression de bail',
+  })
   await leaseService.deleteLease(id)
   return c.json({ ok: true, data: null })
 })

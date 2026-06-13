@@ -2,6 +2,7 @@ import { zValidator } from '@hono/zod-validator'
 import { tenantCreateSchema, tenantUpdateSchema } from '@locagest/shared'
 import { Hono } from 'hono'
 import { requireAuth, requireRole } from '../middleware/auth.ts'
+import * as auditService from '../services/audit.ts'
 import * as tenantService from '../services/tenants.ts'
 
 const tenantsRoutes = new Hono()
@@ -31,6 +32,15 @@ tenantsRoutes.post(
   async (c) => {
     const input = c.req.valid('json')
     const tenant = await tenantService.createTenant(input)
+    const user = c.get('user') as { id: string; name: string } | null
+    await auditService.logAction({
+      action: 'create',
+      entityType: 'tenant',
+      entityId: tenant.id,
+      actorId: user?.id,
+      actorName: user?.name,
+      details: `Création du locataire ${tenant.firstName} ${tenant.lastName}`,
+    })
     return c.json({ ok: true, data: tenant }, 201)
   },
 )
@@ -50,12 +60,30 @@ tenantsRoutes.put(
         404,
       )
     }
+    const user = c.get('user') as { id: string; name: string } | null
+    await auditService.logAction({
+      action: 'update',
+      entityType: 'tenant',
+      entityId: id,
+      actorId: user?.id,
+      actorName: user?.name,
+      details: `Mise à jour du locataire ${tenant.firstName} ${tenant.lastName}`,
+    })
     return c.json({ ok: true, data: tenant })
   },
 )
 
 tenantsRoutes.delete('/:id', requireAuth, requireRole('admin', 'manager'), async (c) => {
   const id = c.req.param('id')
+  const user = c.get('user') as { id: string; name: string } | null
+  await auditService.logAction({
+    action: 'delete',
+    entityType: 'tenant',
+    entityId: id,
+    actorId: user?.id,
+    actorName: user?.name,
+    details: 'Suppression de locataire',
+  })
   await tenantService.deleteTenant(id)
   return c.json({ ok: true, data: null })
 })

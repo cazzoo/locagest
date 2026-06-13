@@ -4,6 +4,7 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 import { requireAuth, requireRole } from '../middleware/auth.ts'
 import * as aiService from '../services/ai.ts'
+import * as auditService from '../services/audit.ts'
 import * as letterService from '../services/letters.ts'
 
 const letterRoutes = new Hono()
@@ -71,6 +72,15 @@ letterRoutes.post(
     const input = c.req.valid('json')
     const user = c.get('user') as { id: string } | null
     const letter = await letterService.createLetter({ ...input, createdBy: user?.id })
+    const actor = c.get('user') as { id: string; name: string } | null
+    await auditService.logAction({
+      action: 'create',
+      entityType: 'letter',
+      entityId: letter.id,
+      actorId: actor?.id,
+      actorName: actor?.name,
+      details: `Création de lettre "${input.subject}" (${input.letterType})`,
+    })
     return c.json({ ok: true, data: letter }, 201)
   },
 )
@@ -93,6 +103,15 @@ letterRoutes.post(
         leaseId: input.leaseId,
         propertyId: input.propertyId,
         createdBy: user?.id,
+      })
+      const actor = c.get('user') as { id: string; name: string } | null
+      await auditService.logAction({
+        action: 'generate',
+        entityType: 'letter',
+        entityId: letter.id,
+        actorId: actor?.id,
+        actorName: actor?.name,
+        details: `Génération IA de lettre "${letter.subject}" (${input.letterType})`,
       })
       return c.json({ ok: true, data: letter })
     } catch (err) {
@@ -132,6 +151,15 @@ letterRoutes.put(
         },
         404,
       )
+    const user = c.get('user') as { id: string; name: string } | null
+    await auditService.logAction({
+      action: 'update',
+      entityType: 'letter',
+      entityId: id,
+      actorId: user?.id,
+      actorName: user?.name,
+      details: `Modification de lettre "${updated.subject}"`,
+    })
     return c.json({ ok: true, data: updated })
   },
 )
@@ -144,6 +172,15 @@ letterRoutes.post('/:id/send', requireAuth, requireRole('admin', 'manager'), asy
       { ok: false, error: { code: 'SEND_ERROR', message: result.error ?? 'Erreur' } },
       400,
     )
+  const user = c.get('user') as { id: string; name: string } | null
+  await auditService.logAction({
+    action: 'send',
+    entityType: 'letter',
+    entityId: id,
+    actorId: user?.id,
+    actorName: user?.name,
+    details: 'Envoi de lettre par email',
+  })
   const letter = await letterService.getLetter(id)
   return c.json({ ok: true, data: letter })
 })
@@ -156,11 +193,29 @@ letterRoutes.post('/:id/acknowledge', requireAuth, requireRole('admin', 'manager
       { ok: false, error: { code: 'not_found', message: 'Lettre introuvable ou non envoyée' } },
       404,
     )
+  const user = c.get('user') as { id: string; name: string } | null
+  await auditService.logAction({
+    action: 'acknowledge',
+    entityType: 'letter',
+    entityId: id,
+    actorId: user?.id,
+    actorName: user?.name,
+    details: 'Accusé de réception de lettre',
+  })
   return c.json({ ok: true, data: updated })
 })
 
 letterRoutes.delete('/:id', requireAuth, requireRole('admin', 'manager'), async (c) => {
   const { id } = c.req.param()
+  const user = c.get('user') as { id: string; name: string } | null
+  await auditService.logAction({
+    action: 'delete',
+    entityType: 'letter',
+    entityId: id,
+    actorId: user?.id,
+    actorName: user?.name,
+    details: 'Suppression de lettre',
+  })
   const deleted = await letterService.deleteLetter(id)
   if (!deleted)
     return c.json(

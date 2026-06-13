@@ -11,6 +11,7 @@ import { logger } from 'hono/logger'
 import { authMiddleware } from './middleware/auth.ts'
 import { errorHandler } from './middleware/error-handler.ts'
 import { aiRoutes } from './routes/ai.ts'
+import { auditRoutes } from './routes/audit.ts'
 import { authRoutes } from './routes/auth.ts'
 import { backupRoutes } from './routes/backup.ts'
 import { bilanRoutes } from './routes/bilan.ts'
@@ -34,9 +35,6 @@ import { regularisationRoutes } from './routes/regularisation.ts'
 import { rentRoutes } from './routes/rent-payments.ts'
 import { reportsRoutes } from './routes/reports.ts'
 import { schedulerRoutes } from './routes/scheduler.ts'
-import { searchRoutes } from './routes/search.ts'
-import { settingsRoutes } from './routes/settings.ts'
-import { taxRoutes } from './routes/tax.ts'
 import { tenantsRoutes } from './routes/tenants.ts'
 
 const PORT = Number(process.env.PORT) || 3001
@@ -88,6 +86,7 @@ app.route('/api/v1/irl', irlRoutes)
 app.route('/api/v1/late-payments', latePaymentRoutes)
 app.route('/api/v1/letters', letterRoutes)
 app.route('/api/v1/deposits', depositRoutes)
+app.route('/api/v1/audit', auditRoutes)
 app.route('/api/v1/scheduler', schedulerRoutes)
 
 async function start(): Promise<void> {

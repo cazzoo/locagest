@@ -2,6 +2,7 @@ import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { requireAuth, requireRole } from '../middleware/auth.ts'
+import * as auditService from '../services/audit.ts'
 import * as docService from '../services/documents.ts'
 
 const documentRoutes = new Hono()
@@ -99,6 +100,16 @@ documentRoutes.post(
       },
     )
 
+    const user = c.get('user') as { id: string; name: string } | null
+    await auditService.logAction({
+      action: 'upload',
+      entityType: 'document',
+      entityId: doc.id,
+      actorId: user?.id,
+      actorName: user?.name,
+      details: `Import du document "${doc.fileName}" (${entityType}/${entityId})`,
+    })
+
     return c.json({ ok: true, data: doc }, 201)
   },
 )
@@ -127,6 +138,15 @@ documentRoutes.put(
         404,
       )
     }
+    const user = c.get('user') as { id: string; name: string } | null
+    await auditService.logAction({
+      action: 'update',
+      entityType: 'document',
+      entityId: id,
+      actorId: user?.id,
+      actorName: user?.name,
+      details: `Mise à jour du document "${doc.fileName}"`,
+    })
     return c.json({ ok: true, data: doc })
   },
 )
@@ -148,6 +168,15 @@ documentRoutes.post(
   async (c) => {
     const input = c.req.valid('json')
     const doc = await docService.requestDocument(input)
+    const user = c.get('user') as { id: string; name: string } | null
+    await auditService.logAction({
+      action: 'request',
+      entityType: 'document',
+      entityId: doc.id,
+      actorId: user?.id,
+      actorName: user?.name,
+      details: `Demande de document "${input.label}" (${input.entityType}/${input.entityId})`,
+    })
     return c.json({ ok: true, data: doc }, 201)
   },
 )
@@ -159,6 +188,15 @@ documentRoutes.post('/detect-expiring', requireAuth, requireRole('admin', 'manag
 
 documentRoutes.delete('/:id', requireAuth, requireRole('admin', 'manager'), async (c) => {
   const id = c.req.param('id')
+  const user = c.get('user') as { id: string; name: string } | null
+  await auditService.logAction({
+    action: 'delete',
+    entityType: 'document',
+    entityId: id,
+    actorId: user?.id,
+    actorName: user?.name,
+    details: 'Suppression de document',
+  })
   await docService.deleteDocument(id)
   return c.json({ ok: true, data: null })
 })
