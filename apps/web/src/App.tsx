@@ -4,6 +4,7 @@ import { AuthGuard } from './components/layout/auth-guard.tsx'
 import { Shell } from './components/layout/shell.tsx'
 import { AuthProvider } from './hooks/use-auth.tsx'
 import { AiAssistantPage } from './routes/ai/index.tsx'
+import { AuditPage } from './routes/audit/index.tsx'
 import { BilanPage } from './routes/bilan/index.tsx'
 import { ChargeListPage } from './routes/charges/index.tsx'
 import { DocumentListPage } from './routes/documents/index.tsx'
@@ -71,6 +72,7 @@ export function App(): React.ReactElement {
                 <Route path="notifications" element={<NotificationPage />} />
                 <Route path="reports" element={<ReportsPage />} />
                 <Route path="ai" element={<AiAssistantPage />} />
+                <Route path="audit" element={<AuditPage />} />
                 <Route path="settings" element={<SettingsPage />} />
                 <Route path="tax" element={<TaxAssistantPage />} />
                 <Route path="bilan" element={<BilanPage />} />

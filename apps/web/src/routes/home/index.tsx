@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Clock,
   FileText,
+  History,
   List,
   Receipt,
   Users,
@@ -192,6 +193,7 @@ export function HomePage(): React.ReactElement {
       )}
 
       <CalendarSection />
+      <RecentActivitySection />
     </div>
   )
 }
@@ -398,7 +400,7 @@ function YearView({ year, events }: { year: number; events: CalendarEvent[] }): 
     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
       {MONTH_NAMES.map((name, m) => {
         const cells = buildMonthCells(year, m)
-        const hasAnyEvents = cells.some((c) => c.day && (byDate.get(c.dateStr)?.length ?? 0) > 0)
+        const _hasAnyEvents = cells.some((c) => c.day && (byDate.get(c.dateStr)?.length ?? 0) > 0)
 
         return (
           <div key={m} className="card bg-base-200/50 border border-base-300">
@@ -574,6 +576,85 @@ function EventLegend(): React.ReactElement {
           <span className="text-xs text-base-content/60">{style.label}</span>
         </div>
       ))}
+    </div>
+  )
+}
+
+interface AuditEntry {
+  id: string
+  action: string
+  entityType: string
+  entityId: string
+  actorName: string | null
+  details: string | null
+  createdAt: string
+}
+
+const ACTIVITY_ACTION_LABELS: Record<string, string> = {
+  create: 'Création',
+  update: 'Modification',
+  delete: 'Suppression',
+  activate: 'Activation',
+  terminate: 'Résiliation',
+  renew: 'Renouvellement',
+  upload: 'Import',
+  send: 'Envoi',
+  generate: 'Génération',
+}
+
+const ACTIVITY_ENTITY_LABELS: Record<string, string> = {
+  property: 'Propriété',
+  tenant: 'Locataire',
+  owner: 'Propriétaire',
+  lease: 'Bail',
+  document: 'Document',
+  letter: 'Lettre',
+  rent_payment: 'Loyer',
+}
+
+function RecentActivitySection(): React.ReactElement {
+  const { data: entries = [], isLoading } = useQuery<AuditEntry[]>({
+    queryKey: ['audit-recent'],
+    queryFn: () => unwrap(api.get<AuditEntry[]>('/api/v1/audit/recent?limit=10')),
+  })
+
+  return (
+    <div className="card bg-base-100 border border-base-300">
+      <div className="card-body p-4">
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-2">
+            <History className="w-5 h-5 text-primary" />
+            <h2 className="text-lg font-semibold">Activité récente</h2>
+          </div>
+          <Link to="/audit" className="btn btn-ghost btn-sm">
+            Voir tout
+          </Link>
+        </div>
+        {isLoading ? (
+          <div className="flex justify-center py-4">
+            <span className="loading loading-spinner loading-sm" />
+          </div>
+        ) : entries.length === 0 ? (
+          <p className="text-sm text-base-content/50 py-4 text-center">Aucune activité récente</p>
+        ) : (
+          <div className="space-y-2">
+            {entries.map((entry) => (
+              <div key={entry.id} className="flex items-center gap-3 text-sm py-1">
+                <span className="text-base-content/40 text-xs whitespace-nowrap w-24 shrink-0">
+                  {formatDate(entry.createdAt)}
+                </span>
+                <span className="badge badge-xs badge-ghost">
+                  {ACTIVITY_ACTION_LABELS[entry.action] ?? entry.action}
+                </span>
+                <span className="text-base-content/60">
+                  {ACTIVITY_ENTITY_LABELS[entry.entityType] ?? entry.entityType}
+                </span>
+                <span className="text-base-content/80 truncate">{entry.details ?? ''}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   )
 }
