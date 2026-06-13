@@ -64,6 +64,20 @@
       "when": 1781400000000,
       "tag": "0008_deposit_deductions",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1781500000000,
+      "tag": "0009_audit_log",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1781600000000,
+      "tag": "0010_tenant_emails",
+      "breakpoints": true
     }
   ]
 }

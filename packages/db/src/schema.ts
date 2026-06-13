@@ -903,7 +903,59 @@ export const depositDeductions = sqliteTable(
       .notNull()
       .$defaultFn(() => new Date()),
   },
+  (table) => [index('idx_deposit_deductions_lease').on(table.leaseId)],
+)
+
+export const auditLog = sqliteTable(
+  'audit_log',
+  {
+    id: text('id').primaryKey(),
+    action: text('action').notNull(),
+    entityType: text('entity_type').notNull(),
+    entityId: text('entity_id'),
+    actorId: text('actor_id'),
+    actorName: text('actor_name'),
+    details: text('details'),
+    createdAt: integer('created_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
   (table) => [
-    index('idx_deposit_deductions_lease').on(table.leaseId),
+    index('idx_audit_log_action').on(table.action),
+    index('idx_audit_log_entity').on(table.entityType, table.entityId),
+    index('idx_audit_log_actor').on(table.actorId),
+    index('idx_audit_log_created').on(table.createdAt),
+  ],
+)
+
+export const tenantEmails = sqliteTable(
+  'tenant_emails',
+  {
+    id: text('id').primaryKey(),
+    tenantId: text('tenant_id')
+      .notNull()
+      .references(() => tenants.id, { onDelete: 'cascade' }),
+    leaseId: text('lease_id').references(() => leases.id, { onDelete: 'set null' }),
+    subject: text('subject').notNull(),
+    body: text('body').notNull(),
+    templateId: text('template_id'),
+    status: text('status', { enum: ['sent', 'delivered', 'failed', 'replied'] })
+      .notNull()
+      .default('sent'),
+    fromEmail: text('from_email').notNull(),
+    toEmail: text('to_email').notNull(),
+    sentAt: integer('sent_at', { mode: 'timestamp' }).notNull(),
+    repliedAt: integer('replied_at', { mode: 'timestamp' }),
+    createdAt: integer('created_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    updatedAt: integer('updated_at', { mode: 'timestamp' })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [
+    index('idx_tenant_emails_tenant').on(table.tenantId),
+    index('idx_tenant_emails_status').on(table.status),
+    index('idx_tenant_emails_sent').on(table.sentAt),
   ],
 )
