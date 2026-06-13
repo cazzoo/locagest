@@ -5,7 +5,6 @@ import { Shell } from './components/layout/shell.tsx'
 import { AuthProvider } from './hooks/use-auth.tsx'
 import { AiAssistantPage } from './routes/ai/index.tsx'
 import { AuditPage } from './routes/audit/index.tsx'
-import { BilanPage } from './routes/bilan/index.tsx'
 import { ChargeListPage } from './routes/charges/index.tsx'
 import { DocumentListPage } from './routes/documents/index.tsx'
 import { HomePage } from './routes/home/index.tsx'
@@ -13,7 +12,6 @@ import { InventoryDetailPage } from './routes/inventories/$id.tsx'
 import { InventoryComparePage } from './routes/inventories/compare.tsx'
 import { InventoryListPage } from './routes/inventories/index.tsx'
 import { IrlPage } from './routes/irl/index.tsx'
-import LatePaymentsPage from './routes/late-payments/index.tsx'
 import { LeaseDetailPage } from './routes/leases/$id.tsx'
 import { LeaseListPage } from './routes/leases/index.tsx'
 import { LegalUpdatesPage } from './routes/legal/index.tsx'
@@ -59,7 +57,7 @@ export function App(): React.ReactElement {
                 <Route path="leases" element={<LeaseListPage />} />
                 <Route path="leases/:id" element={<LeaseDetailPage />} />
                 <Route path="rent" element={<RentDashboardPage />} />
-                <Route path="late-payments" element={<LatePaymentsPage />} />
+                <Route path="late-payments" element={<RentDashboardPage />} />
                 <Route path="letters" element={<LettersPage />} />
                 <Route path="irl" element={<IrlPage />} />
                 <Route path="charges" element={<ChargeListPage />} />
@@ -75,7 +73,7 @@ export function App(): React.ReactElement {
                 <Route path="audit" element={<AuditPage />} />
                 <Route path="settings" element={<SettingsPage />} />
                 <Route path="tax" element={<TaxAssistantPage />} />
-                <Route path="bilan" element={<BilanPage />} />
+                <Route path="bilan" element={<ReportsPage />} />
                 <Route path="users" element={<UsersPage />} />
               </Route>
             </Route>

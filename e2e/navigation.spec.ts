@@ -113,6 +113,35 @@ test.describe('Navigation', () => {
     await expect(page).toHaveURL(/\/properties/)
   })
 
+  test('sidebar has thematic group titles', async ({ page }) => {
+    await page.goto('/')
+    const aside = page.locator('aside')
+    const groupTitles = aside.locator('p.menu-title')
+    await expect(groupTitles.filter({ hasText: 'Patrimoine' })).toBeVisible()
+    await expect(groupTitles.filter({ hasText: 'Finances' })).toBeVisible()
+    await expect(groupTitles.filter({ hasText: 'Documents' })).toBeVisible()
+    await expect(groupTitles.filter({ hasText: 'Administration' })).toBeVisible()
+  })
+
+  test('sidebar navigates across groups', async ({ page }) => {
+    await page.goto('/')
+    await page.locator('aside').getByRole('link', { name: 'Baux' }).click()
+    await expect(page).toHaveURL(/\/leases/)
+    await page.locator('aside').getByRole('link', { name: 'Loyers' }).click()
+    await expect(page).toHaveURL(/\/rent/)
+    await page.locator('aside').getByRole('link', { name: 'Correspondance' }).click()
+    await expect(page).toHaveURL(/\/letters/)
+    await page.locator('aside').getByRole('link', { name: 'Paramètres' }).click()
+    await expect(page).toHaveURL(/\/settings/)
+  })
+
+  test('merged routes redirect to parent page', async ({ page }) => {
+    await page.goto('/late-payments')
+    await expect(page.getByRole('heading', { name: 'Loyers' })).toBeVisible()
+    await page.goto('/bilan')
+    await expect(page.getByRole('heading', { name: 'Rapports' })).toBeVisible()
+  })
+
   test('search in topbar returns results', async ({ page }) => {
     await page.goto('/')
     const searchInput = page.getByPlaceholder('Rechercher...')

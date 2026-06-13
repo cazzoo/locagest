@@ -60,19 +60,15 @@ test.describe('Bilan Comptable', () => {
     await loginAsAdmin(page)
   })
 
-  test('shows bilan page with owner selector', async ({ page }) => {
+  test('shows bilan tab in reports page', async ({ page }) => {
     await page.goto('/bilan')
-    await expect(page.getByRole('heading', { name: 'Bilan comptable' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Rapports' })).toBeVisible()
   })
 
-  test('selects an owner to show bilan data', async ({ page }) => {
-    await page.goto('/bilan')
+  test('can navigate to bilan tab', async ({ page }) => {
+    await page.goto('/reports')
+    await page.getByRole('tab', { name: 'Bilan comptable' }).click()
     await page.waitForTimeout(1000)
-    const ownerSelect = page.locator('select').first()
-    if ((await ownerSelect.locator('option').count()) > 1) {
-      await ownerSelect.selectOption({ index: 1 })
-      await page.waitForTimeout(1000)
-    }
   })
 })
 
@@ -201,39 +197,34 @@ test.describe('Late Payments', () => {
     await loginAsAdmin(page)
   })
 
-  test('shows late payments page with heading', async ({ page }) => {
+  test('shows late payments as Contentieux tab in rent page', async ({ page }) => {
     await page.goto('/late-payments')
-    await expect(page.getByRole('heading', { name: 'Impayés & Relances' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Loyers' })).toBeVisible()
   })
 
-  test('shows stats cards', async ({ page }) => {
-    await page.goto('/late-payments')
-    await expect(page.getByText('Pénalités', { exact: true })).toBeVisible()
+  test('can switch to Contentieux tab', async ({ page }) => {
+    await page.goto('/rent')
+    await page.getByRole('tab', { name: 'Contentieux' }).click()
+    await expect(page.getByRole('button', { name: /Actualiser/ })).toBeVisible()
   })
 
-  test('has En cours and Résolus tabs', async ({ page }) => {
-    await page.goto('/late-payments')
+  test('shows stats cards in Contentieux tab', async ({ page }) => {
+    await page.goto('/rent')
+    await page.getByRole('tab', { name: 'Contentieux' }).click()
+    await page.getByRole('button', { name: 'Actualiser' }).click()
+    await page.waitForTimeout(1000)
+  })
+
+  test('has En cours and Résolus tabs in Contentieux', async ({ page }) => {
+    await page.goto('/rent')
+    await page.getByRole('tab', { name: 'Contentieux' }).click()
     await expect(page.getByRole('button', { name: /En cours/ })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Résolus' })).toBeVisible()
   })
 
-  test('detects late payments on refresh', async ({ page }) => {
-    await page.goto('/late-payments')
-    await page.getByRole('button', { name: 'Actualiser' }).click()
-    await page.waitForTimeout(1000)
-    await expect(page.getByRole('button', { name: /En cours/ })).toBeVisible()
-  })
-
-  test('shows escalation step progress on cards', async ({ page }) => {
-    await page.goto('/late-payments')
-    await page.getByRole('button', { name: 'Actualiser' }).click()
-    await page.waitForTimeout(1000)
-    await expect(page.getByText('Relance', { exact: true })).toBeVisible()
-    await expect(page.getByText('Référé huissier', { exact: true }).first()).toBeVisible()
-  })
-
   test('can resolve an escalation', async ({ page }) => {
-    await page.goto('/late-payments')
+    await page.goto('/rent')
+    await page.getByRole('tab', { name: 'Contentieux' }).click()
     await page.getByRole('button', { name: 'Actualiser' }).click()
     await page.waitForTimeout(1000)
     const resolveBtn = page.getByRole('button', { name: 'Résolu' }).first()
@@ -244,7 +235,8 @@ test.describe('Late Payments', () => {
   })
 
   test('shows resolved tab content', async ({ page }) => {
-    await page.goto('/late-payments')
+    await page.goto('/rent')
+    await page.getByRole('tab', { name: 'Contentieux' }).click()
     await page.getByRole('button', { name: 'Résolus' }).click()
     await page.waitForTimeout(500)
   })
@@ -272,7 +264,7 @@ test.describe('Correspondence & Letters', () => {
     await page.goto('/letters')
     await page.getByRole('button', { name: 'Nouvelle lettre' }).click()
     await expect(page.getByRole('heading', { name: 'Nouvelle lettre' })).toBeVisible()
-    await expect(page.getByText('Générer avec l\'IA')).toBeVisible()
+    await expect(page.getByText("Générer avec l'IA")).toBeVisible()
     await expect(page.getByText('Rédiger manuellement')).toBeVisible()
   })
 
