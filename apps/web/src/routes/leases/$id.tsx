@@ -1,12 +1,21 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { type Lease, leaseUpdateSchema, type Property, type Tenant } from '@locagest/shared'
+import {
+  type Lease,
+  leaseUpdateSchema,
+  type Property,
+  type RentPayment,
+  type Tenant,
+} from '@locagest/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowLeft,
   Banknote,
   CalendarClock,
   CheckCircle2,
+  ClipboardList,
   Clock,
+  CreditCard,
+  Download,
   FileText,
   PiggyBank,
   Plus,
@@ -50,7 +59,7 @@ const returnDepositFormSchema = z.object({
 type ReturnDepositFormInput = z.input<typeof returnDepositFormSchema>
 type ReturnDepositFormOutput = z.output<typeof returnDepositFormSchema>
 
-type TabKey = 'info' | 'deposit' | 'actions'
+type TabKey = 'info' | 'deposit' | 'actions' | 'payments' | 'inventories'
 
 function _toDateInputValue(value: Date | string | null | undefined): string {
   if (value == null) return ''
@@ -189,11 +198,31 @@ export function LeaseDetailPage(): React.ReactElement {
         >
           Dépôt de garantie
         </button>
+        <button
+          type="button"
+          role="tab"
+          className={`tab ${activeTab === 'payments' ? 'tab-active' : ''}`}
+          onClick={() => setActiveTab('payments')}
+        >
+          <CreditCard className="w-4 h-4 inline mr-1" />
+          Paiements
+        </button>
+        <button
+          type="button"
+          role="tab"
+          className={`tab ${activeTab === 'inventories' ? 'tab-active' : ''}`}
+          onClick={() => setActiveTab('inventories')}
+        >
+          <ClipboardList className="w-4 h-4 inline mr-1" />
+          États des lieux
+        </button>
       </div>
 
       {activeTab === 'info' && <LeaseInfoTab lease={lease} />}
       {activeTab === 'actions' && <LeaseActionsTab lease={lease} />}
       {activeTab === 'deposit' && <DepositTab lease={lease} />}
+      {activeTab === 'payments' && <LeasePaymentsTab lease={lease} />}
+      {activeTab === 'inventories' && <LeaseInventoriesTab lease={lease} />}
     </div>
   )
 }
@@ -951,6 +980,246 @@ function DepositTab({ lease }: { lease: Lease }): React.ReactElement {
                 </li>
               ))}
             </ul>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function LeasePaymentsTab({ lease }: { lease: Lease }): React.ReactElement {
+  const { data: payments = [], isLoading } = useQuery({
+    queryKey: ['lease-payments', lease.id],
+    queryFn: () => unwrap(api.get<RentPayment[]>(`/api/v1/rent?leaseId=${lease.id}`)),
+  })
+
+  const totalExpected = payments.reduce((s, p) => s + p.totalExpected, 0)
+  const totalPaid = payments.reduce((s, p) => s + p.amountPaid, 0)
+  const pending = payments.filter((p) => p.status === 'pending' || p.status === 'late').length
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="card bg-base-100 border border-base-300">
+          <div className="card-body p-4">
+            <p className="text-xs text-base-content/60">Total attendu</p>
+            <p className="text-xl font-bold text-primary">{formatCurrency(totalExpected)}</p>
+          </div>
+        </div>
+        <div className="card bg-base-100 border border-base-300">
+          <div className="card-body p-4">
+            <p className="text-xs text-base-content/60">Total encaissé</p>
+            <p className="text-xl font-bold text-success">{formatCurrency(totalPaid)}</p>
+          </div>
+        </div>
+        <div className="card bg-base-100 border border-base-300">
+          <div className="card-body p-4">
+            <p className="text-xs text-base-content/60">En attente / retard</p>
+            <p className="text-xl font-bold text-warning">{pending}</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="card bg-base-100 border border-base-300">
+        <div className="card-body p-4">
+          <div className="flex items-center justify-between mb-2">
+            <h3 className="font-semibold">Historique des paiements</h3>
+            <Link to={`/rent?leaseId=${lease.id}`} className="btn btn-ghost btn-sm">
+              Voir dans Loyers
+            </Link>
+          </div>
+          {isLoading ? (
+            <div className="flex justify-center py-8">
+              <span className="loading loading-spinner" />
+            </div>
+          ) : payments.length === 0 ? (
+            <p className="text-center text-base-content/60 py-8">
+              Aucun paiement enregistré pour ce bail.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="table table-sm">
+                <thead>
+                  <tr>
+                    <th>Période</th>
+                    <th className="text-right">Attendu</th>
+                    <th className="text-right">Payé</th>
+                    <th>Date</th>
+                    <th>Statut</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {payments.map((p) => {
+                    const monthLabel = new Date(
+                      p.periodYear,
+                      p.periodMonth - 1,
+                      1,
+                    ).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })
+                    return (
+                      <tr key={p.id}>
+                        <td className="font-medium">{monthLabel}</td>
+                        <td className="text-right font-mono">{formatCurrency(p.totalExpected)}</td>
+                        <td className="text-right font-mono">{formatCurrency(p.amountPaid)}</td>
+                        <td>{p.paidDate ? formatDate(p.paidDate) : '—'}</td>
+                        <td>
+                          <span
+                            className={`badge badge-sm ${p.status === 'paid' ? 'badge-success' : p.status === 'late' ? 'badge-error' : p.status === 'pending' ? 'badge-ghost' : 'badge-warning'}`}
+                          >
+                            {p.status === 'paid'
+                              ? 'Payé'
+                              : p.status === 'late'
+                                ? 'En retard'
+                                : p.status === 'pending'
+                                  ? 'En attente'
+                                  : p.status === 'partial'
+                                    ? 'Partiel'
+                                    : 'Annulé'}
+                          </span>
+                        </td>
+                        <td>
+                          {p.status === 'paid' && (
+                            <a
+                              className="btn btn-ghost btn-xs"
+                              href={`/api/v1/quittances/${p.id}/pdf`}
+                              download
+                              title="Quittance"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                            </a>
+                          )}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function LeaseInventoriesTab({ lease }: { lease: Lease }): React.ReactElement {
+  interface InventorySummary {
+    id: string
+    type: 'entry' | 'exit'
+    status: string
+    completedAt: string | null
+    property: { id: string; name: string }
+    tenant: { id: string; firstName: string; lastName: string }
+  }
+
+  const { data: inventories = [], isLoading } = useQuery({
+    queryKey: ['lease-inventories', lease.id],
+    queryFn: () => unwrap(api.get<InventorySummary[]>(`/api/v1/inventories?leaseId=${lease.id}`)),
+  })
+
+  const entryInventory = inventories.find((i) => i.type === 'entry')
+  const exitInventory = inventories.find((i) => i.type === 'exit')
+
+  return (
+    <div className="space-y-4">
+      <div className="card bg-base-100 border border-base-300">
+        <div className="card-body p-4">
+          <div className="flex items-center justify-between mb-2">
+            <h3 className="font-semibold flex items-center gap-2">
+              <ClipboardList className="w-5 h-5" />
+              États des lieux du bail
+            </h3>
+            <Link to="/inventories" className="btn btn-ghost btn-sm">
+              Voir tout
+            </Link>
+          </div>
+          {isLoading ? (
+            <div className="flex justify-center py-8">
+              <span className="loading loading-spinner" />
+            </div>
+          ) : inventories.length === 0 ? (
+            <p className="text-center text-base-content/60 py-8">
+              Aucun état des lieux pour ce bail.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div
+                className={`card border-l-4 ${entryInventory ? 'border-l-success' : 'border-l-base-300'} bg-base-200/40`}
+              >
+                <div className="card-body p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs text-base-content/60">Entrée</p>
+                      {entryInventory ? (
+                        <>
+                          <p className="font-semibold">
+                            {entryInventory.status === 'completed' ? 'Terminé' : 'Brouillon'}
+                          </p>
+                          <p className="text-xs text-base-content/60">
+                            {entryInventory.completedAt
+                              ? formatDate(entryInventory.completedAt)
+                              : 'Non daté'}
+                          </p>
+                        </>
+                      ) : (
+                        <p className="text-base-content/50 text-sm">Non réalisé</p>
+                      )}
+                    </div>
+                    {entryInventory && (
+                      <Link
+                        to={`/inventories/${entryInventory.id}`}
+                        className="btn btn-ghost btn-sm"
+                      >
+                        Ouvrir
+                      </Link>
+                    )}
+                  </div>
+                </div>
+              </div>
+              <div
+                className={`card border-l-4 ${exitInventory ? 'border-l-warning' : 'border-l-base-300'} bg-base-200/40`}
+              >
+                <div className="card-body p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs text-base-content/60">Sortie</p>
+                      {exitInventory ? (
+                        <>
+                          <p className="font-semibold">
+                            {exitInventory.status === 'completed' ? 'Terminé' : 'Brouillon'}
+                          </p>
+                          <p className="text-xs text-base-content/60">
+                            {exitInventory.completedAt
+                              ? formatDate(exitInventory.completedAt)
+                              : 'Non daté'}
+                          </p>
+                        </>
+                      ) : (
+                        <p className="text-base-content/50 text-sm">Non réalisé</p>
+                      )}
+                    </div>
+                    {exitInventory && (
+                      <Link
+                        to={`/inventories/${exitInventory.id}`}
+                        className="btn btn-ghost btn-sm"
+                      >
+                        Ouvrir
+                      </Link>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+          {entryInventory && exitInventory && (
+            <div className="mt-3">
+              <Link
+                to={`/inventories/compare?leaseId=${lease.id}`}
+                className="btn btn-outline btn-sm"
+              >
+                Comparer entrée/sortie
+              </Link>
+            </div>
           )}
         </div>
       </div>

@@ -9,7 +9,7 @@ import {
   propertyUpdateSchema,
 } from '@locagest/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Star, Trash2, UserPlus } from 'lucide-react'
+import { ArrowLeft, FileText, Star, Trash2, UserPlus } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { type SubmitHandler, useForm } from 'react-hook-form'
 import { Link, useNavigate, useParams } from 'react-router'
@@ -55,7 +55,7 @@ const addOwnerSchema = z.object({
 type AddOwnerFormInput = z.input<typeof addOwnerSchema>
 type AddOwnerFormOutput = z.output<typeof addOwnerSchema>
 
-type TabKey = 'info' | 'owners'
+type TabKey = 'info' | 'owners' | 'documents'
 
 export function PropertyDetailPage(): React.ReactElement {
   const { id } = useParams<{ id: string }>()
@@ -136,10 +136,20 @@ export function PropertyDetailPage(): React.ReactElement {
         >
           Propriétaires ({property.owners.length})
         </button>
+        <button
+          type="button"
+          role="tab"
+          className={`tab ${activeTab === 'documents' ? 'tab-active' : ''}`}
+          onClick={() => setActiveTab('documents')}
+        >
+          <FileText className="w-4 h-4 inline mr-1" />
+          Documents
+        </button>
       </div>
 
       {activeTab === 'info' && <PropertyInfoTab property={property} />}
       {activeTab === 'owners' && <PropertyOwnersTab property={property} />}
+      {activeTab === 'documents' && <PropertyDocumentsTab propertyId={property.id} />}
     </div>
   )
 }
@@ -873,6 +883,143 @@ function AddOwnerToPropertyModal({
         <button type="submit">close</button>
       </form>
     </dialog>
+  )
+}
+
+function PropertyDocumentsTab({ propertyId }: { propertyId: string }): React.ReactElement {
+  interface DocumentItem {
+    id: string
+    fileName: string
+    category: string
+    label: string
+    status: string
+    entityType: string
+    entityId: string
+    expiresAt: string | null
+    createdAt: string
+  }
+
+  const CATEGORY_LABELS: Record<string, string> = {
+    dpe: 'DPE',
+    gas_certificate: 'Diagnostic gaz',
+    electricity_certificate: 'Diagnostic électricité',
+    asbestos: 'Diagnostic amiante',
+    lead: 'Diagnostic plomb (ERNT)',
+    energy: 'Performance énergétique',
+    insurance: 'Assurance PNO',
+    inventory_entry: 'État des lieux entrée',
+    inventory_exit: 'État des lieux sortie',
+    lease_contract: 'Contrat de bail',
+    quittance: 'Quittance',
+    other: 'Autre',
+  }
+
+  const STATUS_LABELS: Record<string, string> = {
+    pending: 'En attente',
+    valid: 'Valide',
+    expiring: 'Expire bientôt',
+    expired: 'Expiré',
+    rejected: 'Rejeté',
+  }
+
+  const STATUS_BADGES: Record<string, string> = {
+    pending: 'badge-ghost',
+    valid: 'badge-success',
+    expiring: 'badge-warning',
+    expired: 'badge-error',
+    rejected: 'badge-error',
+  }
+
+  const { data: documents = [], isLoading } = useQuery({
+    queryKey: ['property-documents', propertyId],
+    queryFn: () =>
+      unwrap(
+        api.get<DocumentItem[]>(`/api/v1/documents?entityType=property&entityId=${propertyId}`),
+      ),
+  })
+
+  const expiringSoon = documents.filter(
+    (d) => d.status === 'expiring' || d.status === 'expired',
+  ).length
+
+  return (
+    <div className="space-y-4">
+      <div className="card bg-base-100 border border-base-300">
+        <div className="card-body p-4">
+          <div className="flex items-center justify-between mb-2">
+            <h3 className="font-semibold flex items-center gap-2">
+              <FileText className="w-5 h-5" />
+              Documents liés ({documents.length})
+              {expiringSoon > 0 && (
+                <span className="badge badge-warning badge-sm">{expiringSoon} à renouveler</span>
+              )}
+            </h3>
+            <Link
+              to={`/documents?entityType=property&entityId=${propertyId}`}
+              className="btn btn-ghost btn-sm"
+            >
+              Voir dans Documents
+            </Link>
+          </div>
+          {isLoading ? (
+            <div className="flex justify-center py-8">
+              <span className="loading loading-spinner" />
+            </div>
+          ) : documents.length === 0 ? (
+            <p className="text-center text-base-content/60 py-8">
+              Aucun document lié à cette propriété.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="table table-sm">
+                <thead>
+                  <tr>
+                    <th>Catégorie</th>
+                    <th>Libellé</th>
+                    <th>Date</th>
+                    <th>Expiration</th>
+                    <th>Statut</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {documents.map((doc) => (
+                    <tr key={doc.id}>
+                      <td>
+                        <span className="badge badge-ghost badge-sm">
+                          {CATEGORY_LABELS[doc.category] ?? doc.category}
+                        </span>
+                      </td>
+                      <td>{doc.label}</td>
+                      <td className="text-xs text-base-content/60">{formatDate(doc.createdAt)}</td>
+                      <td className="text-xs">{doc.expiresAt ? formatDate(doc.expiresAt) : '—'}</td>
+                      <td>
+                        <span
+                          className={`badge badge-sm ${STATUS_BADGES[doc.status] ?? 'badge-ghost'}`}
+                        >
+                          {STATUS_LABELS[doc.status] ?? doc.status}
+                        </span>
+                      </td>
+                      <td>
+                        <a
+                          className="btn btn-ghost btn-xs"
+                          href={`/api/v1/documents/${doc.id}/download`}
+                          target="_blank"
+                          rel="noreferrer"
+                          title="Télécharger"
+                        >
+                          <FileText className="w-3.5 h-3.5" />
+                        </a>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
   )
 }
 

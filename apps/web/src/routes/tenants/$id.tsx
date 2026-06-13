@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { type Tenant, tenantUpdateSchema } from '@locagest/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Mail, MailCheck, Plus, RefreshCw, Send, Trash2 } from 'lucide-react'
+import { ArrowLeft, FileText, Mail, MailCheck, Send, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { type SubmitHandler, useForm } from 'react-hook-form'
 import { Link, useNavigate, useParams } from 'react-router'
@@ -14,7 +14,7 @@ import { GuarantorBadge } from './index.tsx'
 type TenantUpdateFormInput = z.input<typeof tenantUpdateSchema>
 type TenantUpdateFormOutput = z.output<typeof tenantUpdateSchema>
 
-type TabKey = 'info' | 'guarantor' | 'emails'
+type TabKey = 'info' | 'guarantor' | 'emails' | 'letters'
 
 function _toDateInputValue(value: Date | string | null | undefined): string {
   if (value == null) return ''
@@ -106,6 +106,15 @@ export function TenantDetailPage(): React.ReactElement {
         >
           Emails
         </button>
+        <button
+          type="button"
+          role="tab"
+          className={`tab ${activeTab === 'letters' ? 'tab-active' : ''}`}
+          onClick={() => setActiveTab('letters')}
+        >
+          <FileText className="w-4 h-4 inline mr-1" />
+          Courrier
+        </button>
       </div>
 
       {activeTab === 'info' && <TenantInfoTab tenant={tenant} />}
@@ -113,6 +122,7 @@ export function TenantDetailPage(): React.ReactElement {
       {activeTab === 'emails' && (
         <TenantEmailsTab tenantId={tenant.id} tenantEmail={tenant.email} />
       )}
+      {activeTab === 'letters' && <TenantLettersTab tenantId={tenant.id} />}
     </div>
   )
 }
@@ -788,6 +798,108 @@ function TenantEmailsTab({
           ))}
         </div>
       )}
+    </div>
+  )
+}
+
+function TenantLettersTab({ tenantId }: { tenantId: string }): React.ReactElement {
+  interface LetterItem {
+    id: string
+    type: string
+    subject: string
+    status: string
+    createdAt: string
+    sentAt: string | null
+  }
+
+  const TYPE_LABELS: Record<string, string> = {
+    rent_reminder: 'Relance de loyer',
+    formal_notice: 'Mise en demeure',
+    lease_termination: 'Congé',
+    quitus: 'Quitus',
+    quittance: 'Quittance',
+    rent_receipt: 'Reçu de loyer',
+    lease_renewal: 'Renouvellement',
+    inventory_notice: 'État des lieux',
+    other: 'Autre',
+  }
+
+  const STATUS_LABELS: Record<string, string> = {
+    draft: 'Brouillon',
+    sent: 'Envoyée',
+    acknowledged: 'Accusé de réception',
+    cancelled: 'Annulée',
+  }
+
+  const STATUS_BADGES: Record<string, string> = {
+    draft: 'badge-ghost',
+    sent: 'badge-info',
+    acknowledged: 'badge-success',
+    cancelled: 'badge-error',
+  }
+
+  const { data: letters = [], isLoading } = useQuery({
+    queryKey: ['tenant-letters', tenantId],
+    queryFn: () => unwrap(api.get<LetterItem[]>(`/api/v1/letters?tenantId=${tenantId}`)),
+  })
+
+  return (
+    <div className="card bg-base-100 border border-base-300">
+      <div className="card-body p-4">
+        <div className="flex items-center justify-between mb-2">
+          <h3 className="font-semibold flex items-center gap-2">
+            <FileText className="w-5 h-5" />
+            Courrier ({letters.length})
+          </h3>
+          <Link to={`/letters?tenantId=${tenantId}`} className="btn btn-ghost btn-sm">
+            Voir dans Correspondance
+          </Link>
+        </div>
+        {isLoading ? (
+          <div className="flex justify-center py-8">
+            <span className="loading loading-spinner" />
+          </div>
+        ) : letters.length === 0 ? (
+          <p className="text-center text-base-content/60 py-8">
+            Aucune correspondance envoyée à ce locataire.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="table table-sm">
+              <thead>
+                <tr>
+                  <th>Type</th>
+                  <th>Sujet</th>
+                  <th>Date</th>
+                  <th>Statut</th>
+                </tr>
+              </thead>
+              <tbody>
+                {letters.map((letter) => (
+                  <tr key={letter.id}>
+                    <td>
+                      <span className="badge badge-ghost badge-sm">
+                        {TYPE_LABELS[letter.type] ?? letter.type}
+                      </span>
+                    </td>
+                    <td>{letter.subject}</td>
+                    <td className="text-xs text-base-content/60">
+                      {letter.sentAt ? formatDate(letter.sentAt) : formatDate(letter.createdAt)}
+                    </td>
+                    <td>
+                      <span
+                        className={`badge badge-sm ${STATUS_BADGES[letter.status] ?? 'badge-ghost'}`}
+                      >
+                        {STATUS_LABELS[letter.status] ?? letter.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </div>
   )
 }
