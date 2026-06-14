@@ -27,8 +27,35 @@ test.describe('Property detail — Documents tab', () => {
     if ((await cards.count()) > 0) {
       await cards.first().click()
       await page.getByRole('tab', { name: /Documents/ }).click()
+      await expect(page.getByText('Documents liés').or(page.getByText('Aucun document'))).toBeVisible()
+    }
+  })
+})
+
+test.describe('Property detail — Finances tab', () => {
+  test.beforeEach(async ({ page }) => {
+    await loginAsAdmin(page)
+  })
+
+  test('has Finances tab on property detail', async ({ page }) => {
+    await page.goto('/properties')
+    const cards = page.locator('a.card')
+    if ((await cards.count()) > 0) {
+      await cards.first().click()
+      await expect(page.getByRole('tab', { name: 'Finances' })).toBeVisible()
+    }
+  })
+
+  test('Finances tab shows annual summary for previous year', async ({ page }) => {
+    await page.goto('/properties')
+    const cards = page.locator('a.card')
+    if ((await cards.count()) > 0) {
+      await cards.first().click()
+      await page.getByRole('tab', { name: 'Finances' }).click()
+      await page.locator('select').selectOption({ label: 'Exercice 2025' })
+      await page.waitForTimeout(500)
       await expect(
-        page.getByText('Documents liés').or(page.getByText('Aucun document')),
+        page.getByText('Loyer annuel attendu').or(page.getByText('Aucune donnée financière')),
       ).toBeVisible()
     }
   })

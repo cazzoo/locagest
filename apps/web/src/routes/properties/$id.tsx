@@ -9,13 +9,13 @@ import {
   propertyUpdateSchema,
 } from '@locagest/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, FileText, Star, Trash2, UserPlus } from 'lucide-react'
+import { ArrowLeft, FileText, Star, Trash2, UserPlus, Wallet } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { type SubmitHandler, useForm } from 'react-hook-form'
 import { Link, useNavigate, useParams } from 'react-router'
 import { z } from 'zod'
 import { api } from '../../lib/api-client.ts'
-import { formatDate, formatNumber } from '../../lib/format.ts'
+import { formatCurrency, formatDate, formatNumber } from '../../lib/format.ts'
 import { unwrap } from '../../lib/unwrap.ts'
 import { DpeBadge } from './index.tsx'
 
@@ -55,7 +55,7 @@ const addOwnerSchema = z.object({
 type AddOwnerFormInput = z.input<typeof addOwnerSchema>
 type AddOwnerFormOutput = z.output<typeof addOwnerSchema>
 
-type TabKey = 'info' | 'owners' | 'documents'
+type TabKey = 'info' | 'owners' | 'documents' | 'finances'
 
 export function PropertyDetailPage(): React.ReactElement {
   const { id } = useParams<{ id: string }>()
@@ -150,11 +150,21 @@ export function PropertyDetailPage(): React.ReactElement {
           <FileText className="w-4 h-4 inline mr-1" />
           Documents
         </button>
+        <button
+          type="button"
+          role="tab"
+          className={`tab ${activeTab === 'finances' ? 'tab-active' : ''}`}
+          onClick={() => setActiveTab('finances')}
+        >
+          <Wallet className="w-4 h-4 inline mr-1" />
+          Finances
+        </button>
       </div>
 
       {activeTab === 'info' && <PropertyInfoTab property={property} />}
       {activeTab === 'owners' && <PropertyOwnersTab property={property} />}
       {activeTab === 'documents' && <PropertyDocumentsTab propertyId={property.id} />}
+      {activeTab === 'finances' && <PropertyFinancesTab propertyId={property.id} />}
     </div>
   )
 }
@@ -1024,6 +1034,169 @@ function PropertyDocumentsTab({ propertyId }: { propertyId: string }): React.Rea
           )}
         </div>
       </div>
+    </div>
+  )
+}
+
+function PropertyFinancesTab({ propertyId }: { propertyId: string }): React.ReactElement {
+  interface PropertyReport {
+    propertyId: string
+    propertyName: string
+    expectedRent: number
+    paidRent: number
+    totalCharges: number
+    deductibleCharges: number
+    netIncome: number
+    paymentsCount: number
+    chargesCount: number
+  }
+
+  const currentYear = new Date().getFullYear()
+  const [year, setYear] = useState(currentYear)
+  const availableYears = [currentYear - 1, currentYear, currentYear + 1]
+
+  const { data: report, isLoading } = useQuery({
+    queryKey: ['property-finances', propertyId, year],
+    queryFn: async () => {
+      const all = await unwrap(api.get<PropertyReport[]>(`/api/v1/reports/properties?year=${year}`))
+      return all.find((p) => p.propertyId === propertyId) ?? null
+    },
+  })
+
+  const collectionRate =
+    report && report.expectedRent > 0
+      ? Math.round((report.paidRent / report.expectedRent) * 100)
+      : 0
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-end">
+        <select
+          className="select select-bordered select-sm"
+          value={year}
+          onChange={(e) => setYear(Number(e.target.value))}
+        >
+          {availableYears.map((y) => (
+            <option key={y} value={y}>
+              Exercice {y}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {isLoading ? (
+        <div className="flex justify-center py-16">
+          <span className="loading loading-spinner loading-lg text-primary" />
+        </div>
+      ) : !report || report.expectedRent === 0 ? (
+        <div className="card bg-base-100 border border-base-300">
+          <div className="card-body items-center text-center py-12">
+            <Wallet className="w-12 h-12 text-base-content/30" />
+            <p className="text-base-content/60">Aucune donnée financière pour {year}.</p>
+            <p className="text-xs text-base-content/50">
+              Les revenus apparaîtront ici dès qu'un bail actif génère des loyers.
+            </p>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="card bg-base-100 border border-base-300">
+              <div className="card-body p-4">
+                <p className="text-xs text-base-content/60">Loyer annuel attendu</p>
+                <p className="text-xl font-bold text-primary">
+                  {formatCurrency(report.expectedRent)}
+                </p>
+                <p className="text-xs text-base-content/50">{report.paymentsCount} paiement(s)</p>
+              </div>
+            </div>
+            <div className="card bg-base-100 border border-base-300">
+              <div className="card-body p-4">
+                <p className="text-xs text-base-content/60">Loyer encaissé</p>
+                <p className="text-xl font-bold text-success">{formatCurrency(report.paidRent)}</p>
+                <p className="text-xs text-base-content/50">Taux : {collectionRate}%</p>
+              </div>
+            </div>
+            <div className="card bg-base-100 border border-base-300">
+              <div className="card-body p-4">
+                <p className="text-xs text-base-content/60">Charges</p>
+                <p className="text-xl font-bold text-warning">
+                  {formatCurrency(report.totalCharges)}
+                </p>
+                <p className="text-xs text-base-content/50">
+                  Dont {formatCurrency(report.deductibleCharges)} déductibles
+                </p>
+              </div>
+            </div>
+            <div className="card bg-base-100 border border-base-300">
+              <div className="card-body p-4">
+                <p className="text-xs text-base-content/60">Cashflow net</p>
+                <p
+                  className={`text-xl font-bold ${report.netIncome >= 0 ? 'text-success' : 'text-error'}`}
+                >
+                  {formatCurrency(report.netIncome)}
+                </p>
+                <p className="text-xs text-base-content/50">Encaissé − Charges</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="card bg-base-100 border border-base-300">
+            <div className="card-body p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="font-semibold">Détail</h3>
+                  <p className="text-xs text-base-content/60 mt-1">
+                    Pour une vue complète (par propriétaire, catégorie de charges, bilan comptable),
+                    consultez les rapports détaillés.
+                  </p>
+                </div>
+                <Link to={`/reports`} className="btn btn-outline btn-sm">
+                  Voir les rapports
+                </Link>
+              </div>
+              <div className="overflow-x-auto mt-3">
+                <table className="table table-sm">
+                  <tbody>
+                    <tr>
+                      <td>Loyers attendus ({year})</td>
+                      <td className="text-right font-mono">
+                        {formatCurrency(report.expectedRent)}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>Loyers encaissés</td>
+                      <td className="text-right font-mono text-success">
+                        {formatCurrency(report.paidRent)}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>Charges totales ({report.chargesCount} ligne(s))</td>
+                      <td className="text-right font-mono text-warning">
+                        {formatCurrency(report.totalCharges)}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="text-base-content/70">Dont déductibles fiscalement</td>
+                      <td className="text-right font-mono text-base-content/70">
+                        {formatCurrency(report.deductibleCharges)}
+                      </td>
+                    </tr>
+                    <tr className="border-t-2 border-base-300">
+                      <td className="font-bold">Cashflow net</td>
+                      <td
+                        className={`text-right font-mono font-bold ${report.netIncome >= 0 ? 'text-success' : 'text-error'}`}
+                      >
+                        {formatCurrency(report.netIncome)}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   )
 }
