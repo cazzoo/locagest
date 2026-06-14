@@ -57,20 +57,25 @@ _(none remaining)_
 
 ### Cross-Page Links & Interconnections
 
-#### 5. Link "Loyers" → "Documents" (Quittances)
+#### 5. Link "Loyers" → "Documents" (Quittances) ✅ DONE
 The rent dashboard shows paid payments but has no direct link to the generated quittance PDF. Add a "Quittance" action button per paid row that links to or downloads the quittance. Currently the quittance download is buried in a modal — it should be a one-click action visible in the payment table.
+**Implementation**: The rent payments table already shows a download icon per paid row that triggers `/api/v1/quittances/{id}/pdf`. The new Paiements tab on lease detail (see #7) also surfaces quittance download links per paid payment.
 
-#### 6. Link "Propriétés" detail → "Documents" filtered by property
+#### 6. Link "Propriétés" detail → "Documents" filtered by property ✅ DONE
 Property detail pages should show a "Documents" tab or section listing all documents linked to that property (DPE, insurance, mandatory certificates). Currently documents are only accessible from the global `/documents` page with filters — but the natural entry point is "I'm looking at my property, show me its documents".
+**Implementation**: Added "Documents" tab on property detail page. Lists all documents linked to the property with category badges, status, expiry, and download links. Includes "Voir dans Documents" deep link to the global filtered view.
 
-#### 7. Link "Baux" detail → "Loyers" filtered by lease
+#### 7. Link "Baux" detail → "Loyers" filtered by lease ✅ DONE
 Lease detail pages should have a "Paiements" section showing all rent payments for that lease with status, amounts, and quick actions (point, mark paid, download quittance). The user's mental flow is "I'm managing this lease, show me its financial status" — not navigating to the global rent page and filtering.
+**Implementation**: Added "Paiements" tab on lease detail page. Shows totals (expected, paid, pending/late) and full payment history table with status badges and quittance download per paid row.
 
-#### 8. Link "Baux" detail → "États des lieux" for that lease
+#### 8. Link "Baux" detail → "États des lieux" for that lease ✅ DONE
 Each lease should show its entry/exit inventories directly on the lease detail page. Currently inventories exist as standalone records — but they're legally attached to a lease (entry at move-in, exit at move-out). Add an "États des lieux" tab on lease detail.
+**Implementation**: Added "États des lieux" tab on lease detail page. Shows entry/exit inventory cards with status, date, and "Ouvrir" link. When both exist, shows a "Comparer entrée/sortie" link.
 
-#### 9. Link "Locataires" detail → "Correspondance" filtered by tenant
+#### 9. Link "Locataires" detail → "Correspondance" filtered by tenant ✅ DONE
 The tenant detail page already has "Emails" tab. It should also show sent letters (from `/letters`) in a "Courrier" tab or section. Currently letters are only visible from the global letters page — but the natural question is "what correspondence has been sent to this tenant?".
+**Implementation**: Added "Courrier" tab on tenant detail page. Lists letters sent to the tenant with type badge, subject, date, and status. Includes "Voir dans Correspondance" deep link.
 
 #### 10. Link "Réglementation" → "Documents" for compliance documents
 The legal updates page shows regulatory changes but has no link to the actual compliance documents stored in the document system. Each legal change that affects a property (e.g., DPE requirement change) should link to the relevant compliance documents for that property.
@@ -86,8 +91,9 @@ The dashboard's "Recent Activity" section is purely informational. Add actionabl
 #### 13. Sidebar — Collapsible groups with "active" section auto-expanded
 The new grouped sidebar is a significant improvement. To further enhance it: on mobile, only the group containing the current page should be expanded; other groups should be collapsed by default. On desktop, all groups are visible (current behavior). This reduces scrolling on mobile while keeping the full navigation on desktop.
 
-#### 14. Breadcrumb navigation on detail pages
+#### 14. Breadcrumb navigation on detail pages ✅ DONE
 Detail pages (property/:id, tenant/:id, lease/:id, owner/:id) currently have no breadcrumb. Adding "Patrimoine > Propriétés > 12 Rue de la Paix" breadcrumb navigation helps users understand where they are and quickly navigate back to list pages. Especially important after clicking cross-page links (suggestions 5-10 above).
+**Implementation**: Added DaisyUI breadcrumbs on all 4 detail pages. Property/Tenant/Owner have 2-level breadcrumbs (parent list / current entity). Lease detail has a 3-level breadcrumb (Baux / property / Bail · tenant) with the property level clickable for cross-entity navigation. Replaced the previous back-arrow buttons.
 
 #### 15. Global — Quick actions from entity lists
 List pages (properties, tenants, leases, owners) should support row-level quick actions: for a lease → "Record payment", "Send letter"; for a tenant → "Send email"; for a property → "View documents". Currently users must click into the detail page to perform any action. Dropdown action menus on list rows would reduce navigation depth.
@@ -127,6 +133,8 @@ List pages (properties, tenants, leases, owners) should support row-level quick 
 - **Task Management** — CRUD with priority, status, entity linking, categories, user assignment
 - **Backup & Restore** — One-click backup (DB + uploads as .json.gz), restore from backup file
 - **Exhaustive Dev Seed** — Auto-seeds 16+ entity types on startup, idempotent, realistic French rental data (~1600 lines)
-- **E2E Test Suite** — Playwright tests covering critical user flows: authentication (login/logout/dev quick-login/email form), CRUD for owners/properties/tenants/leases, rent dashboard (stats/filters/pointing/quittance), IRL history & revisions, charges CRUD & filtering, charge régularisation, documents (upload/import IA/filters), inventories (filters/create/detail), reports tabs, tax assistant, bilan comptable, legal updates, settings (AI/backup), user management, role-based access control (viewer restrictions), sidebar thematic grouping. 108 tests across 6 spec files, runs via `pnpm e2e`
+- **Cross-Page Tab Navigation** — Detail pages aggregate related resources in dedicated tabs: Property detail has a Documents tab (category badges, status, expiry, download links); Lease detail has Paiements tab (totals + payment history with quittance download) and États des lieux tab (entry/exit cards with compare link); Tenant detail has a Courrier tab (sent letters list). Each tab includes a "Voir dans [page]" deep link to the global filtered view
+- **Breadcrumb Navigation** — DaisyUI breadcrumbs on all 4 detail pages (property, tenant, lease, owner). Lease detail shows a 3-level breadcrumb (Baux / property / Bail · tenant) with clickable property level for cross-entity navigation
+- **E2E Test Suite** — Playwright tests covering critical user flows: authentication (login/logout/dev quick-login/email form), CRUD for owners/properties/tenants/leases, rent dashboard (stats/filters/pointing/quittance), IRL history & revisions, charges CRUD & filtering, charge régularisation, documents (upload/import IA/filters), inventories (filters/create/detail), reports tabs, tax assistant, bilan comptable, legal updates, settings (AI/backup), user management, role-based access control (viewer restrictions), sidebar thematic grouping, cross-page tabs (documents/payments/inventories/letters), breadcrumbs. 120 tests across 7 spec files, runs via `pnpm e2e`
 - **Dark Mode** — Theme toggle (light/dark/system) using DaisyUI themes
 - **Mobile Responsive** — DaisyUI drawer sidebar, responsive grid layout
