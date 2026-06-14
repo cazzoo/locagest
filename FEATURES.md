@@ -484,6 +484,14 @@ Detail pages aggregate related resources in dedicated tabs, reducing context swi
 - **Lease detail** → Paiements tab (payment history table with totals, status, quittance download) + États des lieux tab (entry/exit cards with compare link)
 - **Tenant detail** → Courrier tab (sent letters list with type, date, status)
 Each tab includes a "Voir dans [page]" link to navigate to the global filtered view for deeper actions
+
+### Breadcrumbs
+Detail pages (property, tenant, lease, owner) show breadcrumb navigation above the title:
+- Property: "Propriétés / [name]"
+- Tenant: "Locataires / [name]"
+- Lease: "Baux / [property name] / Bail · [tenant name]" (3-level with property link)
+- Owner: "Propriétaires / [name]"
+Replaces the previous back-arrow button. Each level is clickable for quick navigation back to the parent list or related entity
 - **Topbar**: App name, global search, theme toggle, user avatar with role badge, logout
 - **Responsive**: DaisyUI drawer for mobile, responsive grid for all pages
 
@@ -609,7 +617,7 @@ Each tab includes a "Voir dans [page]" link to navigate to the global filtered v
 - Auto-starts dev server (`pnpm dev`) before tests
 - Scripts: `pnpm e2e` (headless), `pnpm e2e:ui` (interactive)
 
-### Test Coverage (116 tests across 7 spec files)
+### Test Coverage (120 tests across 7 spec files)
 - **Authentication** (`e2e/auth.spec.ts`): 8 tests
   - Login form visibility for unauthenticated users
   - Dev quick-login buttons (3 roles: admin, manager, viewer)
