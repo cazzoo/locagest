@@ -480,7 +480,7 @@ Info, Minor, Major, Critical
 
 ### Cross-Page Tab Navigation
 Detail pages aggregate related resources in dedicated tabs, reducing context switching:
-- **Property detail** → Documents tab (lists all documents linked to property with category labels, status badges, expiry dates, and download links)
+- **Property detail** → Documents tab (lists all documents linked to property with category labels, status badges, expiry dates, and download links) + Finances tab (annual rent income, charges, collection rate, net cashflow with year selector)
 - **Lease detail** → Paiements tab (payment history table with totals, status, quittance download) + États des lieux tab (entry/exit cards with compare link)
 - **Tenant detail** → Courrier tab (sent letters list with type, date, status)
 Each tab includes a "Voir dans [page]" link to navigate to the global filtered view for deeper actions
@@ -617,7 +617,7 @@ Replaces the previous back-arrow button. Each level is clickable for quick navig
 - Auto-starts dev server (`pnpm dev`) before tests
 - Scripts: `pnpm e2e` (headless), `pnpm e2e:ui` (interactive)
 
-### Test Coverage (120 tests across 7 spec files)
+### Test Coverage (122 tests across 7 spec files)
 - **Authentication** (`e2e/auth.spec.ts`): 8 tests
   - Login form visibility for unauthenticated users
   - Dev quick-login buttons (3 roles: admin, manager, viewer)

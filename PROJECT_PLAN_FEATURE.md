@@ -82,8 +82,9 @@ The legal updates page shows regulatory changes but has no link to the actual co
 
 ### Page Enhancements
 
-#### 11. Property Detail — Full financial summary
+#### 11. Property Detail — Full financial summary ✅ DONE
 Property detail pages should show a financial summary card: annual rent income, charges, net yield, vacancy rate. Currently this data is only visible in the `/reports` page. Making it available on the property page means owners can see "how is this property performing?" at a glance.
+**Implementation**: Added "Finances" tab to property detail page. Shows 4 stat cards (annual expected rent, collected rent with collection rate, charges with deductible portion, net cashflow) and a detailed breakdown table. Year selector allows browsing previous years. Deep link to global reports page for owner/category breakdowns.
 
 #### 12. Dashboard — Action-oriented alerts
 The dashboard's "Recent Activity" section is purely informational. Add actionable alerts: "3 late payments require attention" (link to rent filtered by late), "DPE expires in 30 days for Studio Toulouse" (link to property), "Lease ending next month" (link to lease). Each alert should have a primary action button, not just be a passive list.
