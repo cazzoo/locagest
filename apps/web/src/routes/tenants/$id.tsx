@@ -63,18 +63,25 @@ export function TenantDetailPage(): React.ReactElement {
 
   return (
     <div className="space-y-6">
+      <div className="breadcrumbs text-sm">
+        <ul>
+          <li>
+            <Link to="/tenants" className="link link-hover">
+              Locataires
+            </Link>
+          </li>
+          <li className="text-base-content/60">
+            {tenant.firstName} {tenant.lastName}
+          </li>
+        </ul>
+      </div>
       <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <Link to="/tenants" className="btn btn-ghost btn-sm btn-square">
-            <ArrowLeft className="w-4 h-4" />
-          </Link>
-          <div>
-            <h1 className="text-2xl font-bold flex items-center gap-3">
-              {tenant.firstName} {tenant.lastName}
-              <GuarantorBadge hasGuarantor={Boolean(tenant.guarantorName)} />
-            </h1>
-            <p className="text-sm text-base-content/60">{tenant.email}</p>
-          </div>
+        <div>
+          <h1 className="text-2xl font-bold flex items-center gap-3">
+            {tenant.firstName} {tenant.lastName}
+            <GuarantorBadge hasGuarantor={Boolean(tenant.guarantorName)} />
+          </h1>
+          <p className="text-sm text-base-content/60">{tenant.email}</p>
         </div>
         <DeleteTenantButton tenantId={tenant.id} />
       </div>

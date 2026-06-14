@@ -27,7 +27,9 @@ test.describe('Property detail — Documents tab', () => {
     if ((await cards.count()) > 0) {
       await cards.first().click()
       await page.getByRole('tab', { name: /Documents/ }).click()
-      await expect(page.getByText('Documents liés').or(page.getByText('Aucun document'))).toBeVisible()
+      await expect(
+        page.getByText('Documents liés').or(page.getByText('Aucun document')),
+      ).toBeVisible()
     }
   })
 })
@@ -83,5 +85,47 @@ test.describe('Tenant detail — Courrier tab', () => {
     await expect(
       page.getByText('Voir dans Correspondance').or(page.getByText('Aucune correspondance')),
     ).toBeVisible()
+  })
+})
+
+test.describe('Breadcrumbs on detail pages', () => {
+  test.beforeEach(async ({ page }) => {
+    await loginAsAdmin(page)
+  })
+
+  test('property detail has breadcrumb back to list', async ({ page }) => {
+    await page.goto('/properties')
+    await page.locator('a.card').first().click()
+    const breadcrumbs = page.locator('.breadcrumbs')
+    await expect(breadcrumbs.getByRole('link', { name: 'Propriétés' })).toBeVisible()
+    await breadcrumbs.getByRole('link', { name: 'Propriétés' }).click()
+    await expect(page).toHaveURL(/\/properties$/)
+  })
+
+  test('tenant detail has breadcrumb back to list', async ({ page }) => {
+    await page.goto('/tenants')
+    await page.locator('table tbody tr').first().getByRole('link').click()
+    const breadcrumbs = page.locator('.breadcrumbs')
+    await expect(breadcrumbs.getByRole('link', { name: 'Locataires' })).toBeVisible()
+    await breadcrumbs.getByRole('link', { name: 'Locataires' }).click()
+    await expect(page).toHaveURL(/\/tenants$/)
+  })
+
+  test('lease detail has 3-level breadcrumb with property link', async ({ page }) => {
+    await page.goto('/leases')
+    await page.locator('table tbody tr').first().getByRole('link', { name: 'Détails' }).click()
+    const breadcrumbs = page.locator('.breadcrumbs')
+    await expect(breadcrumbs.getByRole('link', { name: 'Baux' })).toBeVisible()
+    await breadcrumbs.getByRole('link', { name: 'Baux' }).click()
+    await expect(page).toHaveURL(/\/leases$/)
+  })
+
+  test('owner detail has breadcrumb back to list', async ({ page }) => {
+    await page.goto('/owners')
+    await page.locator('table tbody tr').first().getByRole('link', { name: 'Détails' }).click()
+    const breadcrumbs = page.locator('.breadcrumbs')
+    await expect(breadcrumbs.getByRole('link', { name: 'Propriétaires' })).toBeVisible()
+    await breadcrumbs.getByRole('link', { name: 'Propriétaires' }).click()
+    await expect(page).toHaveURL(/\/owners$/)
   })
 })

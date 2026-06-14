@@ -126,35 +126,49 @@ export function LeaseDetailPage(): React.ReactElement {
 
   return (
     <div className="space-y-6">
+      <div className="breadcrumbs text-sm">
+        <ul>
+          <li>
+            <Link to="/leases" className="link link-hover">
+              Baux
+            </Link>
+          </li>
+          {property && (
+            <li>
+              <Link to={`/properties/${property.id}`} className="link link-hover">
+                {property.name}
+              </Link>
+            </li>
+          )}
+          <li className="text-base-content/60">
+            Bail {tenant ? `· ${tenant.firstName} ${tenant.lastName}` : ''}
+          </li>
+        </ul>
+      </div>
       <div className="flex items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <Link to="/leases" className="btn btn-ghost btn-sm btn-square">
-            <ArrowLeft className="w-4 h-4" />
-          </Link>
-          <div>
-            <h1 className="text-2xl font-bold flex flex-wrap items-center gap-3">
-              Bail
-              <LeaseTypeBadge type={lease.type} />
-              <LeaseStatusBadge status={lease.status} />
-            </h1>
-            <p className="text-sm text-base-content/60">
-              {property ? (
-                <Link to={`/properties/${property.id}`} className="link link-hover">
-                  {property.name}
-                </Link>
-              ) : (
-                'Propriété —'
-              )}
-              {' · '}
-              {tenant ? (
-                <Link to={`/tenants/${tenant.id}`} className="link link-hover">
-                  {tenant.firstName} {tenant.lastName}
-                </Link>
-              ) : (
-                'Locataire —'
-              )}
-            </p>
-          </div>
+        <div>
+          <h1 className="text-2xl font-bold flex flex-wrap items-center gap-3">
+            Bail
+            <LeaseTypeBadge type={lease.type} />
+            <LeaseStatusBadge status={lease.status} />
+          </h1>
+          <p className="text-sm text-base-content/60">
+            {property ? (
+              <Link to={`/properties/${property.id}`} className="link link-hover">
+                {property.name}
+              </Link>
+            ) : (
+              'Propriété —'
+            )}
+            {' · '}
+            {tenant ? (
+              <Link to={`/tenants/${tenant.id}`} className="link link-hover">
+                {tenant.firstName} {tenant.lastName}
+              </Link>
+            ) : (
+              'Locataire —'
+            )}
+          </p>
         </div>
         <div className="flex gap-2">
           <button

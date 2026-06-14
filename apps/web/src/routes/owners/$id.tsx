@@ -85,20 +85,25 @@ export function OwnerDetailPage(): React.ReactElement {
 
   return (
     <div className="space-y-6">
+      <div className="breadcrumbs text-sm">
+        <ul>
+          <li>
+            <Link to="/owners" className="link link-hover">
+              Propriétaires
+            </Link>
+          </li>
+          <li className="text-base-content/60">{owner.name}</li>
+        </ul>
+      </div>
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <Link to="/owners" className="btn btn-ghost btn-sm btn-square">
-            <ArrowLeft className="w-4 h-4" />
-          </Link>
-          <div>
-            <h1 className="text-2xl font-bold flex items-center gap-3">
-              {owner.name}
-              <OwnerTypeBadge type={owner.type} />
-            </h1>
-            <p className="text-sm text-base-content/60">
-              {OWNER_TYPE_LABELS[owner.type] ?? owner.type}
-            </p>
-          </div>
+        <div>
+          <h1 className="text-2xl font-bold flex items-center gap-3">
+            {owner.name}
+            <OwnerTypeBadge type={owner.type} />
+          </h1>
+          <p className="text-sm text-base-content/60">
+            {OWNER_TYPE_LABELS[owner.type] ?? owner.type}
+          </p>
         </div>
         <DeleteOwnerButton ownerId={owner.id} />
       </div>
