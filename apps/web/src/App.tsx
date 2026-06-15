@@ -7,11 +7,11 @@ import { AiAssistantPage } from './routes/ai/index.tsx'
 import { AuditPage } from './routes/audit/index.tsx'
 import { ChargeListPage } from './routes/charges/index.tsx'
 import { DocumentListPage } from './routes/documents/index.tsx'
+import { FinanceOpsPage } from './routes/finance-ops/index.tsx'
 import { HomePage } from './routes/home/index.tsx'
 import { InventoryDetailPage } from './routes/inventories/$id.tsx'
 import { InventoryComparePage } from './routes/inventories/compare.tsx'
 import { InventoryListPage } from './routes/inventories/index.tsx'
-import { IrlPage } from './routes/irl/index.tsx'
 import { LeaseDetailPage } from './routes/leases/$id.tsx'
 import { LeaseListPage } from './routes/leases/index.tsx'
 import { LegalUpdatesPage } from './routes/legal/index.tsx'
@@ -21,11 +21,9 @@ import { OwnerDetailPage } from './routes/owners/$id.tsx'
 import { OwnerListPage } from './routes/owners/index.tsx'
 import { PropertyDetailPage } from './routes/properties/$id.tsx'
 import { PropertyListPage } from './routes/properties/index.tsx'
-import { RegularisationPage } from './routes/regularisation/index.tsx'
 import { RentDashboardPage } from './routes/rent/index.tsx'
 import { ReportsPage } from './routes/reports/index.tsx'
 import { SettingsPage } from './routes/settings/index.tsx'
-import { TaxAssistantPage } from './routes/tax/index.tsx'
 import { TenantDetailPage } from './routes/tenants/$id.tsx'
 import { TenantListPage } from './routes/tenants/index.tsx'
 import { UsersPage } from './routes/users/index.tsx'
@@ -59,9 +57,10 @@ export function App(): React.ReactElement {
                 <Route path="rent" element={<RentDashboardPage />} />
                 <Route path="late-payments" element={<RentDashboardPage />} />
                 <Route path="letters" element={<LettersPage />} />
-                <Route path="irl" element={<IrlPage />} />
+                <Route path="finance-ops" element={<FinanceOpsPage />} />
+                <Route path="irl" element={<FinanceOpsPage />} />
                 <Route path="charges" element={<ChargeListPage />} />
-                <Route path="regularisation" element={<RegularisationPage />} />
+                <Route path="regularisation" element={<FinanceOpsPage />} />
                 <Route path="documents" element={<DocumentListPage />} />
                 <Route path="inventories" element={<InventoryListPage />} />
                 <Route path="inventories/compare" element={<InventoryComparePage />} />
@@ -72,7 +71,7 @@ export function App(): React.ReactElement {
                 <Route path="ai" element={<AiAssistantPage />} />
                 <Route path="audit" element={<AuditPage />} />
                 <Route path="settings" element={<SettingsPage />} />
-                <Route path="tax" element={<TaxAssistantPage />} />
+                <Route path="tax" element={<AiAssistantPage />} />
                 <Route path="bilan" element={<ReportsPage />} />
                 <Route path="users" element={<UsersPage />} />
               </Route>

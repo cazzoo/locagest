@@ -162,13 +162,14 @@ test.describe('Régularisation', () => {
     await loginAsAdmin(page)
   })
 
-  test('shows regularisation page with year selector', async ({ page }) => {
+  test('shows regularisation tab in finance-ops page', async ({ page }) => {
     await page.goto('/regularisation')
-    await expect(page.getByRole('heading', { name: 'Régularisation' })).toBeVisible()
+    await expect(page.getByRole('tab', { name: 'Régularisation' })).toBeVisible()
   })
 
   test('shows regularisable leases for selected year', async ({ page }) => {
-    await page.goto('/regularisation')
+    await page.goto('/finance-ops')
+    await page.getByRole('tab', { name: 'Régularisation' }).click()
     await page.waitForTimeout(1000)
     const leaseCards = page.locator('.card')
     if ((await leaseCards.count()) > 0) {
