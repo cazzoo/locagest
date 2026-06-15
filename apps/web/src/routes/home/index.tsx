@@ -26,6 +26,7 @@ interface DashboardData {
   pendingPayments: number
   latePayments: number
   expiringDocuments: number
+  upcomingLeaseEnds: number
 }
 
 type CalendarEvent = {
@@ -100,6 +101,7 @@ export function HomePage(): React.ReactElement {
     pendingPayments: 0,
     latePayments: 0,
     expiringDocuments: 0,
+    upcomingLeaseEnds: 0,
   }
 
   const fmt = (v: number) => formatCurrency(v)
@@ -182,15 +184,12 @@ export function HomePage(): React.ReactElement {
         ))}
       </div>
 
-      {d.expiringDocuments > 0 && (
-        <div className="alert alert-warning">
-          <Clock className="w-5 h-5" />
-          <span>{d.expiringDocuments} document(s) expirent dans les 30 prochains jours</span>
-          <Link to="/documents" className="btn btn-sm btn-ghost">
-            Voir
-          </Link>
-        </div>
-      )}
+      <ActionAlertsSection
+        latePayments={d.latePayments}
+        pendingPayments={d.pendingPayments}
+        expiringDocuments={d.expiringDocuments}
+        upcomingLeaseEnds={d.upcomingLeaseEnds}
+      />
 
       <CalendarSection />
       <RecentActivitySection />
@@ -239,6 +238,110 @@ function buildMonthCells(
     cells.push({ day: d, dateStr })
   }
   return cells
+}
+
+function ActionAlertsSection({
+  latePayments,
+  pendingPayments,
+  expiringDocuments,
+  upcomingLeaseEnds,
+}: {
+  latePayments: number
+  pendingPayments: number
+  expiringDocuments: number
+  upcomingLeaseEnds: number
+}): React.ReactElement {
+  interface AlertItem {
+    key: string
+    icon: React.ComponentType<{ className?: string }>
+    iconColor: string
+    border: string
+    message: string
+    action: string
+    to: string
+  }
+
+  const alerts: AlertItem[] = []
+  if (latePayments > 0) {
+    alerts.push({
+      key: 'late',
+      icon: AlertTriangle,
+      iconColor: 'text-error',
+      border: 'border-l-error',
+      message: `${latePayments} loyer(s) en retard nécessitent une relance`,
+      action: 'Gérer les impayés',
+      to: '/rent',
+    })
+  }
+  if (expiringDocuments > 0) {
+    alerts.push({
+      key: 'docs',
+      icon: Clock,
+      iconColor: 'text-warning',
+      border: 'border-l-warning',
+      message: `${expiringDocuments} document(s) expirent dans les 30 jours (DPE, diagnostics, assurances)`,
+      action: 'Voir les documents',
+      to: '/documents',
+    })
+  }
+  if (upcomingLeaseEnds > 0) {
+    alerts.push({
+      key: 'leases',
+      icon: FileText,
+      iconColor: 'text-info',
+      border: 'border-l-info',
+      message: `${upcomingLeaseEnds} bail(s) se terminent dans les 30 jours — préparer congé ou renouvellement`,
+      action: 'Voir les baux',
+      to: '/leases',
+    })
+  }
+  if (pendingPayments > 0) {
+    alerts.push({
+      key: 'pending',
+      icon: Receipt,
+      iconColor: 'text-warning',
+      border: 'border-l-warning',
+      message: `${pendingPayments} paiement(s) en attente de pointage ce mois-ci`,
+      action: 'Pointer les loyers',
+      to: '/rent',
+    })
+  }
+
+  if (alerts.length === 0) {
+    return (
+      <div className="alert alert-success">
+        <FileText className="w-5 h-5" />
+        <span>Aucune action requise — tous les indicateurs sont au vert.</span>
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-2">
+      <h2 className="font-semibold text-lg flex items-center gap-2">
+        <AlertTriangle className="w-5 h-5 text-warning" />
+        Actions requises
+      </h2>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {alerts.map((alert) => (
+          <div
+            key={alert.key}
+            className={`card bg-base-100 border border-base-300 border-l-4 ${alert.border}`}
+          >
+            <div className="card-body p-4 flex-row items-center justify-between gap-3">
+              <div className="flex items-start gap-3 flex-1 min-w-0">
+                <alert.icon className={`w-5 h-5 mt-0.5 shrink-0 ${alert.iconColor}`} />
+                <p className="text-sm text-base-content/80">{alert.message}</p>
+              </div>
+              <Link to={alert.to} className="btn btn-sm btn-outline shrink-0">
+                {alert.action}
+              </Link>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
 }
 
 function CalendarSection(): React.ReactElement {

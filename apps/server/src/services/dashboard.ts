@@ -10,6 +10,7 @@ export interface DashboardData {
   pendingPayments: number
   latePayments: number
   expiringDocuments: number
+  upcomingLeaseEnds: number
   recentActivity: Array<{ type: string; label: string; date: string }>
 }
 
@@ -45,6 +46,13 @@ export async function getDashboard(): Promise<DashboardData> {
     .from(documents)
     .where(and(gte(documents.expiryDate, now), lte(documents.expiryDate, thirtyDays)))
 
+  const [endingLeases] = await db
+    .select({ count: sql<number>`count(*)` })
+    .from(leases)
+    .where(
+      and(eq(leases.status, 'active'), gte(leases.endDate, now), lte(leases.endDate, thirtyDays)),
+    )
+
   return {
     propertiesCount: Number(propCount?.count ?? 0),
     activeLeases: Number(leaseCount?.count ?? 0),
@@ -53,6 +61,7 @@ export async function getDashboard(): Promise<DashboardData> {
     pendingPayments: Number(monthPayments?.pending ?? 0),
     latePayments: Number(monthPayments?.late ?? 0),
     expiringDocuments: Number(expiringDocs?.count ?? 0),
+    upcomingLeaseEnds: Number(endingLeases?.count ?? 0),
     recentActivity: [],
   }
 }
