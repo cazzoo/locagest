@@ -12,6 +12,11 @@ dashboardRoutes.get('/', requireAuth, async (c) => {
   return c.json({ ok: true, data })
 })
 
+dashboardRoutes.get('/vacant-properties', requireAuth, async (c) => {
+  const data = await dashboardService.getVacantProperties()
+  return c.json({ ok: true, data })
+})
+
 dashboardRoutes.get(
   '/calendar',
   requireAuth,

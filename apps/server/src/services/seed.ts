@@ -310,6 +310,17 @@ async function seedProperties(db: ReturnType<typeof getDb>, ownerIds: Record<str
       cadastralReference: '69383-IJ-0050',
       notes: "Ancien cabinet médical, tout à l'égout",
     },
+    {
+      key: 'garage_vacant',
+      name: 'Garage Bordeaux — Chartrons',
+      address: '18 Rue des Bahutiers',
+      city: 'Bordeaux',
+      postalCode: '33000',
+      type: 'garage' as const,
+      surfaceM2: 18,
+      cadastralReference: '33063-AB-0018',
+      notes: 'Garage vacant depuis le départ du précédent locataire',
+    },
   ]
 
   for (const p of propertyData) {
@@ -654,6 +665,25 @@ async function seedLeases(
       indexationType: 'irl' as const,
       terminationDate: ts(210),
       terminationReason: 'Préavis du locataire — déménagement professionnel',
+    },
+    {
+      key: 'lease_garage_vacant',
+      leaseRef: 'BAIL-2024-015',
+      propertyKey: 'garage_vacant',
+      tenantKey: 'moreau',
+      type: 'residential' as const,
+      status: 'terminated' as const,
+      startDate: ts(600),
+      endDate: ts(90),
+      rentAmount: 90_00,
+      chargesAmount: 5_00,
+      depositAmount: 90_00,
+      depositStatus: 'returned' as const,
+      depositReturnDate: ts(85),
+      paymentDay: 1,
+      indexationType: 'irl' as const,
+      terminationDate: ts(90),
+      terminationReason: 'Déménagement du locataire — garage libéré',
     },
   ]
 
