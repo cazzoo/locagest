@@ -116,11 +116,11 @@ test.describe('Navigation', () => {
   test('sidebar has thematic group titles', async ({ page }) => {
     await page.goto('/')
     const aside = page.locator('aside')
-    const groupTitles = aside.locator('p.menu-title')
-    await expect(groupTitles.filter({ hasText: 'Patrimoine' })).toBeVisible()
-    await expect(groupTitles.filter({ hasText: 'Finances' })).toBeVisible()
-    await expect(groupTitles.filter({ hasText: 'Documents' })).toBeVisible()
-    await expect(groupTitles.filter({ hasText: 'Administration' })).toBeVisible()
+    const groupButtons = aside.getByRole('button')
+    await expect(groupButtons.filter({ hasText: 'Patrimoine' })).toBeVisible()
+    await expect(groupButtons.filter({ hasText: 'Finances' })).toBeVisible()
+    await expect(groupButtons.filter({ hasText: 'Documents' })).toBeVisible()
+    await expect(groupButtons.filter({ hasText: 'Administration' })).toBeVisible()
   })
 
   test('sidebar navigates across groups', async ({ page }) => {

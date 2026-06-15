@@ -3,6 +3,7 @@ import {
   Brain,
   Building2,
   Calculator,
+  ChevronDown,
   ClipboardList,
   FileSpreadsheet,
   FileText,
@@ -13,11 +14,11 @@ import {
   Scale,
   Settings,
   Shield,
-  TrendingUp,
   UserCircle,
   Users,
 } from 'lucide-react'
-import { NavLink } from 'react-router'
+import { useState } from 'react'
+import { NavLink, useLocation } from 'react-router'
 
 type NavItem = {
   to: string
@@ -52,8 +53,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: '/rent', label: 'Loyers', icon: Receipt },
       { to: '/charges', label: 'Charges', icon: FileSpreadsheet },
-      { to: '/irl', label: 'IRL / Révisions', icon: TrendingUp },
-      { to: '/regularisation', label: 'Régularisation', icon: Calculator },
+      { to: '/finance-ops', label: 'Opérations financières', icon: Calculator },
     ],
   },
   {
@@ -66,10 +66,7 @@ const NAV_GROUPS: NavGroup[] = [
   },
   {
     title: 'Intelligence',
-    items: [
-      { to: '/ai', label: 'Assistant IA', icon: Brain },
-      { to: '/tax', label: 'Assistant fiscal', icon: TrendingUp },
-    ],
+    items: [{ to: '/ai', label: 'Assistant IA', icon: Brain }],
   },
   {
     title: 'Analyses',
@@ -88,7 +85,29 @@ const NAV_GROUPS: NavGroup[] = [
   },
 ]
 
+function isPathInGroup(pathname: string, group: NavGroup): boolean {
+  return group.items.some((item) =>
+    item.to === '/' ? pathname === '/' : pathname.startsWith(item.to),
+  )
+}
+
 export function Sidebar(): React.ReactElement {
+  const location = useLocation()
+  const activeGroupIndex = NAV_GROUPS.findIndex((g) => isPathInGroup(location.pathname, g))
+  const [collapsed, setCollapsed] = useState<Set<number>>(new Set())
+
+  const toggleGroup = (idx: number) => {
+    setCollapsed((prev) => {
+      const next = new Set(prev)
+      if (next.has(idx)) next.delete(idx)
+      else next.add(idx)
+      return next
+    })
+  }
+
+  const isGroupExpanded = (idx: number, group: NavGroup) =>
+    idx === 0 || !group.title || idx === activeGroupIndex || !collapsed.has(idx)
+
   return (
     <aside className="bg-base-200 min-h-screen w-64 overflow-y-auto">
       <div className="p-4 mb-2">
@@ -96,31 +115,54 @@ export function Sidebar(): React.ReactElement {
         <p className="text-xs text-base-content/50">Gestion locative</p>
       </div>
       <ul className="menu menu-md w-full gap-0 px-2">
-        {NAV_GROUPS.map((group) => (
-          <li key={group.title ?? 'home'}>
-            {group.title && (
-              <p className="menu-title text-xs text-base-content/40 uppercase tracking-wider mt-3 mb-1 px-2">
-                {group.title}
-              </p>
-            )}
-            <ul>
-              {group.items.map((item) => (
-                <li key={item.to}>
-                  <NavLink
-                    to={item.to}
-                    className={({ isActive }) =>
-                      `flex items-center gap-3 ${isActive ? 'active bg-primary/10 text-primary font-semibold border-l-2 border-primary' : ''}`
-                    }
-                    end={item.to === '/'}
-                  >
-                    <item.icon className="w-4 h-4" />
-                    {item.label}
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
-          </li>
-        ))}
+        {NAV_GROUPS.map((group, idx) => {
+          const isHome = !group.title
+          const expanded = isGroupExpanded(idx, group)
+          const isActiveGroup = idx === activeGroupIndex
+
+          return (
+            <li key={group.title || 'home'}>
+              {group.title && (
+                <button
+                  type="button"
+                  className="menu-title text-xs text-base-content/40 uppercase tracking-wider mt-3 mb-1 px-2 flex items-center justify-between cursor-pointer hover:text-base-content/70 bg-transparent border-0 w-full text-left"
+                  onClick={() => toggleGroup(idx)}
+                  aria-expanded={expanded}
+                >
+                  <span>{group.title}</span>
+                  <ChevronDown
+                    className={`w-3 h-3 transition-transform ${expanded ? 'rotate-0' : '-rotate-90'}`}
+                  />
+                </button>
+              )}
+              <div className={`${expanded ? 'block' : 'hidden'}`}>
+                <ul>
+                  {group.items.map((item) => (
+                    <li key={item.to}>
+                      <NavLink
+                        to={item.to}
+                        end={item.to === '/'}
+                        className={({ isActive }) =>
+                          `flex items-center gap-3 ${
+                            isActive
+                              ? 'active bg-primary/10 text-primary font-semibold border-l-2 border-primary'
+                              : ''
+                          }`
+                        }
+                      >
+                        <item.icon className="w-4 h-4" />
+                        {item.label}
+                      </NavLink>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              {isActiveGroup && !isHome && (
+                <div className="lg:hidden border-b border-base-content/10 my-1" />
+              )}
+            </li>
+          )
+        })}
       </ul>
     </aside>
   )
