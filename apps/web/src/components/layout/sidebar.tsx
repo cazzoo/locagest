@@ -135,28 +135,26 @@ export function Sidebar(): React.ReactElement {
                   />
                 </button>
               )}
-              <div className={`${expanded ? 'block' : 'hidden'}`}>
-                <ul>
-                  {group.items.map((item) => (
-                    <li key={item.to}>
-                      <NavLink
-                        to={item.to}
-                        end={item.to === '/'}
-                        className={({ isActive }) =>
-                          `flex items-center gap-3 ${
-                            isActive
-                              ? 'active bg-primary/10 text-primary font-semibold border-l-2 border-primary'
-                              : ''
-                          }`
-                        }
-                      >
-                        <item.icon className="w-4 h-4" />
-                        {item.label}
-                      </NavLink>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              <ul className={`${expanded ? 'block' : 'hidden'}`}>
+                {group.items.map((item) => (
+                  <li key={item.to}>
+                    <NavLink
+                      to={item.to}
+                      end={item.to === '/'}
+                      className={({ isActive }) =>
+                        `flex items-center gap-3 ${
+                          isActive
+                            ? 'active bg-primary/10 text-primary font-semibold border-l-2 border-primary'
+                            : ''
+                        }`
+                      }
+                    >
+                      <item.icon className="w-4 h-4" />
+                      {item.label}
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
               {isActiveGroup && !isHome && (
                 <div className="lg:hidden border-b border-base-content/10 my-1" />
               )}
