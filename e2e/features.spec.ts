@@ -40,17 +40,18 @@ test.describe('Tax Assistant', () => {
     await loginAsAdmin(page)
   })
 
-  test('shows tax assistant page', async ({ page }) => {
+  test('shows tax proposals tab in AI assistant page', async ({ page }) => {
     await page.goto('/tax')
-    await expect(page.getByRole('heading', { name: 'Assistant fiscal' })).toBeVisible()
+    await expect(page.getByRole('tab', { name: 'Propositions fiscales' })).toBeVisible()
   })
 
-  test('displays owner tax summaries', async ({ page }) => {
-    await page.goto('/tax')
+  test('displays active tax proposals', async ({ page }) => {
+    await page.goto('/ai')
+    await page.getByRole('tab', { name: 'Propositions fiscales' }).click()
     await page.waitForTimeout(1000)
-    const ownerCards = page.locator('.card')
-    if ((await ownerCards.count()) > 0) {
-      await expect(ownerCards.first()).toBeVisible()
+    const proposalCards = page.locator('.card.border-l-4')
+    if ((await proposalCards.count()) > 0) {
+      await expect(proposalCards.first()).toBeVisible()
     }
   })
 })

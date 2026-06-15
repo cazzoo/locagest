@@ -14,6 +14,7 @@ import {
   Copy,
   DollarSign,
   FileText,
+  Lightbulb,
   Mail,
   MessageSquare,
   Plus,
@@ -24,10 +25,11 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import Markdown from 'react-markdown'
+import { Link } from 'react-router'
 import remarkGfm from 'remark-gfm'
 import { z } from 'zod'
 import { API_BASE, api } from '../../lib/api-client.ts'
-import { formatDate } from '../../lib/format.ts'
+import { formatCurrency, formatDate } from '../../lib/format.ts'
 import { unwrap } from '../../lib/unwrap.ts'
 
 interface ConversationMessagesPayload {
@@ -88,21 +90,51 @@ function formatCost(usd: number): string {
 
 export function AiAssistantPage(): React.ReactElement {
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [view, setView] = useState<'chat' | 'tax'>(() =>
+    typeof window !== 'undefined' && window.location.hash === '#/ai?tab=tax' ? 'tax' : 'chat',
+  )
 
   return (
-    <div className="flex h-[calc(100vh-6rem)] -mx-4 -my-6 md:-mx-6 overflow-hidden">
-      <ConversationsPanel selectedId={selectedId} onSelect={setSelectedId} />
-      <div className="flex-1 flex flex-col bg-base-100 min-w-0">
-        {selectedId ? (
-          <ChatPanel
-            key={selectedId}
-            conversationId={selectedId}
-            onConversationDeleted={() => setSelectedId(null)}
-          />
-        ) : (
-          <EmptyChatState />
-        )}
+    <div className="space-y-4">
+      <div role="tablist" className="tabs tabs-bordered">
+        <button
+          type="button"
+          role="tab"
+          className={`tab ${view === 'chat' ? 'tab-active' : ''}`}
+          onClick={() => setView('chat')}
+        >
+          <Brain className="w-4 h-4 inline mr-1" />
+          Conversation
+        </button>
+        <button
+          type="button"
+          role="tab"
+          className={`tab ${view === 'tax' ? 'tab-active' : ''}`}
+          onClick={() => setView('tax')}
+        >
+          <Lightbulb className="w-4 h-4 inline mr-1" />
+          Propositions fiscales
+        </button>
       </div>
+
+      {view === 'tax' ? (
+        <TaxProposalsView />
+      ) : (
+        <div className="flex h-[calc(100vh-10rem)] -mx-4 md:-mx-6 overflow-hidden">
+          <ConversationsPanel selectedId={selectedId} onSelect={setSelectedId} />
+          <div className="flex-1 flex flex-col bg-base-100 min-w-0">
+            {selectedId ? (
+              <ChatPanel
+                key={selectedId}
+                conversationId={selectedId}
+                onConversationDeleted={() => setSelectedId(null)}
+              />
+            ) : (
+              <EmptyChatState />
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -158,6 +190,173 @@ function SuggestionPill({ text }: { text: string }): React.ReactElement {
     >
       {text}
     </button>
+  )
+}
+
+interface TaxProposal {
+  id: string
+  year: number
+  ownerId: string | null
+  type:
+    | 'regime_change'
+    | 'missing_deduction'
+    | 'charge_category'
+    | 'sci_optimization'
+    | 'ai_insight'
+  priority: 'high' | 'medium' | 'low'
+  title: string
+  description: string
+  potentialSaving: number
+  status: 'active' | 'snoozed' | 'ignored' | 'approved'
+  snoozedUntilYear: number | null
+  actionType: string | null
+  actionPayload: string | null
+  dismissedAt: string | null
+  dismissedBy: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+const PROPOSAL_PRIORITY_BADGE: Record<string, string> = {
+  high: 'badge-error',
+  medium: 'badge-warning',
+  low: 'badge-ghost',
+}
+
+const PROPOSAL_PRIORITY_LABEL: Record<string, string> = {
+  high: 'Prioritaire',
+  medium: 'Suggestion',
+  low: 'Info',
+}
+
+const PROPOSAL_PRIORITY_BORDER: Record<string, string> = {
+  high: 'border-l-error',
+  medium: 'border-l-warning',
+  low: 'border-l-info',
+}
+
+function TaxProposalsView(): React.ReactElement {
+  const queryClient = useQueryClient()
+  const [statusFilter, setStatusFilter] = useState<'active' | 'snoozed' | 'ignored'>('active')
+  const year = new Date().getFullYear() - 1
+
+  const proposalsQuery = useQuery({
+    queryKey: ['ai-tax-proposals', year, statusFilter],
+    queryFn: () =>
+      unwrap(api.get<TaxProposal[]>(`/api/v1/tax/proposals?year=${year}&status=${statusFilter}`)),
+  })
+
+  const ignoreMutation = useMutation({
+    mutationFn: (id: string) => unwrap(api.post(`/api/v1/tax/proposals/${id}/ignore`)),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['ai-tax-proposals'] }),
+  })
+
+  const restoreMutation = useMutation({
+    mutationFn: (id: string) => unwrap(api.post(`/api/v1/tax/proposals/${id}/restore`)),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['ai-tax-proposals'] }),
+  })
+
+  const proposals = proposalsQuery.data ?? []
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-xl font-bold flex items-center gap-2">
+            <Lightbulb className="w-5 h-5 text-warning" />
+            Propositions fiscales
+          </h1>
+          <p className="text-sm text-base-content/60">
+            Optimisation fiscale pour l'exercice {year}
+          </p>
+        </div>
+        <Link to="/tax" className="btn btn-outline btn-sm">
+          Vue détaillée
+        </Link>
+      </div>
+
+      <div role="tablist" className="tabs tabs-sm tabs-boxed">
+        {(['active', 'snoozed', 'ignored'] as const).map((s) => (
+          <button
+            key={s}
+            type="button"
+            role="tab"
+            className={`tab ${statusFilter === s ? 'tab-active' : ''}`}
+            onClick={() => setStatusFilter(s)}
+          >
+            {s === 'active' && 'Actives'}
+            {s === 'snoozed' && 'Reportées'}
+            {s === 'ignored' && 'Ignorées'}
+          </button>
+        ))}
+      </div>
+
+      {proposalsQuery.isLoading && (
+        <div className="flex justify-center py-12">
+          <span className="loading loading-spinner" />
+        </div>
+      )}
+
+      {!proposalsQuery.isLoading && proposals.length === 0 && (
+        <div className="card bg-base-100 border border-base-300">
+          <div className="card-body items-center text-center py-12">
+            <Lightbulb className="w-12 h-12 text-base-content/30" />
+            <p className="text-base-content/60">Aucune proposition {statusFilter}.</p>
+          </div>
+        </div>
+      )}
+
+      <div className="space-y-2">
+        {proposals.map((p) => (
+          <div
+            key={p.id}
+            className={`card bg-base-100 border border-base-300 border-l-4 ${PROPOSAL_PRIORITY_BORDER[p.priority]}`}
+          >
+            <div className="card-body p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-medium">{p.title}</span>
+                    <span className={`badge badge-xs ${PROPOSAL_PRIORITY_BADGE[p.priority]}`}>
+                      {PROPOSAL_PRIORITY_LABEL[p.priority]}
+                    </span>
+                  </div>
+                  <p className="text-sm text-base-content/70 mt-1">{p.description}</p>
+                  {p.potentialSaving > 0 && (
+                    <p className="text-xs text-success mt-1 font-medium">
+                      Économie potentielle : {formatCurrency(p.potentialSaving)}
+                    </p>
+                  )}
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  {statusFilter === 'active' && (
+                    <button
+                      type="button"
+                      className="btn btn-xs btn-ghost"
+                      onClick={() => ignoreMutation.mutate(p.id)}
+                      disabled={ignoreMutation.isPending}
+                    >
+                      <X className="w-3 h-3" />
+                      Ignorer
+                    </button>
+                  )}
+                  {(statusFilter === 'snoozed' || statusFilter === 'ignored') && (
+                    <button
+                      type="button"
+                      className="btn btn-xs btn-ghost"
+                      onClick={() => restoreMutation.mutate(p.id)}
+                      disabled={restoreMutation.isPending}
+                    >
+                      Restaurer
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
 
