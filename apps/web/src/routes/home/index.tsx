@@ -27,6 +27,8 @@ interface DashboardData {
   latePayments: number
   expiringDocuments: number
   upcomingLeaseEnds: number
+  vacantProperties: number
+  vacancyLostRevenue: number
 }
 
 type CalendarEvent = {
@@ -102,6 +104,8 @@ export function HomePage(): React.ReactElement {
     latePayments: 0,
     expiringDocuments: 0,
     upcomingLeaseEnds: 0,
+    vacantProperties: 0,
+    vacancyLostRevenue: 0,
   }
 
   const fmt = (v: number) => formatCurrency(v)
@@ -155,6 +159,13 @@ export function HomePage(): React.ReactElement {
       to: '/rent',
       color: 'text-error',
     },
+    {
+      label: 'Biens vacants',
+      value: String(d.vacantProperties),
+      icon: Building2,
+      to: '/properties',
+      color: d.vacantProperties > 0 ? 'text-error' : 'text-base-content',
+    },
   ]
 
   return (
@@ -189,6 +200,8 @@ export function HomePage(): React.ReactElement {
         pendingPayments={d.pendingPayments}
         expiringDocuments={d.expiringDocuments}
         upcomingLeaseEnds={d.upcomingLeaseEnds}
+        vacantProperties={d.vacantProperties}
+        vacancyLostRevenue={d.vacancyLostRevenue}
       />
 
       <CalendarSection />
@@ -245,11 +258,15 @@ function ActionAlertsSection({
   pendingPayments,
   expiringDocuments,
   upcomingLeaseEnds,
+  vacantProperties,
+  vacancyLostRevenue,
 }: {
   latePayments: number
   pendingPayments: number
   expiringDocuments: number
   upcomingLeaseEnds: number
+  vacantProperties: number
+  vacancyLostRevenue: number
 }): React.ReactElement {
   interface AlertItem {
     key: string
@@ -262,6 +279,19 @@ function ActionAlertsSection({
   }
 
   const alerts: AlertItem[] = []
+  if (vacantProperties > 0) {
+    const lostInfo =
+      vacancyLostRevenue > 0 ? ` — perte estimée ${formatCurrency(vacancyLostRevenue)}` : ''
+    alerts.push({
+      key: 'vacant',
+      icon: Building2,
+      iconColor: 'text-error',
+      border: 'border-l-error',
+      message: `${vacantProperties} bien(s) vacant(s) sans bail actif${lostInfo}`,
+      action: 'Voir les biens',
+      to: '/properties',
+    })
+  }
   if (latePayments > 0) {
     alerts.push({
       key: 'late',

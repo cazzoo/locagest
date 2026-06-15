@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
+  type Lease,
   PROPERTY_TYPE_LABELS,
   PROPERTY_TYPES,
   type Property,
@@ -36,6 +37,14 @@ export function PropertyListPage(): React.ReactElement {
     queryKey: ['properties'],
     queryFn: () => unwrap(api.get<PropertyWithOwners[]>('/api/v1/properties')),
   })
+  const leasesQuery = useQuery({
+    queryKey: ['properties-leases-summary'],
+    queryFn: () => unwrap(api.get<Lease[]>(`/api/v1/leases`)),
+  })
+
+  const occupiedPropertyIds = new Set(
+    (leasesQuery.data ?? []).filter((l) => l.status === 'active').map((l) => l.propertyId),
+  )
 
   return (
     <div className="space-y-6">
@@ -56,7 +65,7 @@ export function PropertyListPage(): React.ReactElement {
         </button>
       </header>
 
-      <PropertyListContent query={propertiesQuery} />
+      <PropertyListContent query={propertiesQuery} occupiedPropertyIds={occupiedPropertyIds} />
 
       <CreatePropertyModal modalRef={modalRef} />
     </div>
@@ -65,8 +74,10 @@ export function PropertyListPage(): React.ReactElement {
 
 function PropertyListContent({
   query,
+  occupiedPropertyIds,
 }: {
   query: ReturnType<typeof useQuery<PropertyWithOwners[]>>
+  occupiedPropertyIds: Set<string>
 }): React.ReactElement {
   if (query.isLoading) {
     return (
@@ -106,13 +117,23 @@ function PropertyListContent({
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
       {properties.map((property) => (
-        <PropertyCard key={property.id} property={property} />
+        <PropertyCard
+          key={property.id}
+          property={property}
+          isVacant={!occupiedPropertyIds.has(property.id)}
+        />
       ))}
     </div>
   )
 }
 
-export function PropertyCard({ property }: { property: PropertyWithOwners }): React.ReactElement {
+export function PropertyCard({
+  property,
+  isVacant,
+}: {
+  property: PropertyWithOwners
+  isVacant?: boolean
+}): React.ReactElement {
   return (
     <Link
       to={`/properties/${property.id}`}
@@ -121,9 +142,12 @@ export function PropertyCard({ property }: { property: PropertyWithOwners }): Re
       <div className="card-body">
         <div className="flex items-start justify-between gap-2">
           <h2 className="card-title text-base">{property.name}</h2>
-          <span className="badge badge-outline">
-            {PROPERTY_TYPE_LABELS[property.type] ?? property.type}
-          </span>
+          <div className="flex items-center gap-1 flex-wrap justify-end">
+            {isVacant && <span className="badge badge-error badge-sm">Vacant</span>}
+            <span className="badge badge-outline">
+              {PROPERTY_TYPE_LABELS[property.type] ?? property.type}
+            </span>
+          </div>
         </div>
 
         <div className="flex items-start gap-2 text-sm text-base-content/70">

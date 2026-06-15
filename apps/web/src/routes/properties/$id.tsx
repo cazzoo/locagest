@@ -193,11 +193,65 @@ function PropertyStats({ property }: { property: PropertyWithOwners }): React.Re
         <div className="stat-desc">{formatDate(property.dpeDate)}</div>
       </div>
       <div className="stat">
+        <div className="stat-title">Occupation</div>
+        <OccupationStatus propertyId={property.id} />
+      </div>
+      <div className="stat">
         <div className="stat-title">Propriétaires</div>
         <div className="stat-value text-secondary">{property.owners.length}</div>
         <div className="stat-desc">{property.owners.map((o) => o.owner.name).join(', ')}</div>
       </div>
     </div>
+  )
+}
+
+function OccupationStatus({ propertyId }: { propertyId: string }): React.ReactElement {
+  interface LeaseSummary {
+    id: string
+    status: string
+    tenantId: string
+    startDate: string | null
+    endDate: string | null
+  }
+  interface TenantSummary {
+    id: string
+    firstName: string
+    lastName: string
+  }
+
+  const { data: leases = [] } = useQuery({
+    queryKey: ['property-occupation', propertyId],
+    queryFn: () => unwrap(api.get<LeaseSummary[]>(`/api/v1/leases?propertyId=${propertyId}`)),
+  })
+  const { data: tenants = [] } = useQuery({
+    queryKey: ['tenants'],
+    queryFn: () => unwrap(api.get<TenantSummary[]>('/api/v1/tenants')),
+  })
+
+  const activeLease = leases.find((l) => l.status === 'active')
+  if (!activeLease) {
+    const lastTerminated = [...leases]
+      .filter((l) => l.status === 'terminated' || l.status === 'renewed')
+      .sort((a, b) => (b.endDate ?? '').localeCompare(a.endDate ?? ''))[0]
+    const vacantSince = lastTerminated?.endDate
+    return (
+      <>
+        <div className="stat-value text-error">Vacant</div>
+        <div className="stat-desc">
+          {vacantSince ? `Depuis ${formatDate(vacantSince)}` : 'Aucun bail enregistré'}
+        </div>
+      </>
+    )
+  }
+
+  const tenant = tenants.find((t) => t.id === activeLease.tenantId)
+  return (
+    <>
+      <div className="stat-value text-success">Loué</div>
+      <div className="stat-desc">
+        {tenant ? `${tenant.firstName} ${tenant.lastName}` : 'Locataire inconnu'}
+      </div>
+    </>
   )
 }
 
