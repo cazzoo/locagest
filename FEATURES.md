@@ -497,6 +497,15 @@ Multiple standalone pages merged into tab-based hubs for reduced navigation:
 - **Lease list rows**: Pointer le loyer (icon), Contrat PDF download (icon), Détails
 - **Tenant list rows**: mailto email link (icon), Détails
 
+### Vacancy Tracking
+Surfaces properties without an active lease so they don't go unnoticed:
+- **Dashboard**: "Biens vacants" stat card showing count of unoccupied properties
+- **Actions requises**: When > 0 vacant, an alert card with lost revenue estimate (`last rent × months vacant since lease end`) and a deep link to the properties list
+- **Property list**: "Vacant" badge on unoccupied property cards
+- **Property detail**: Occupation stat showing "Loué" (with tenant name) or "Vacant" (with date since vacant)
+- **API**: `/api/v1/dashboard/vacant-properties` returns full vacant property list with last rent, days vacant, and lost revenue
+- **Seed data**: Garage Bordeaux — Chartrons (vacant since previous tenant left) for verification
+
 ### Cross-Page Tab Navigation
 Detail pages aggregate related resources in dedicated tabs, reducing context switching:
 - **Property detail** → Documents tab (lists all documents linked to property with category labels, status badges, expiry dates, and download links) + Finances tab (annual rent income, charges, collection rate, net cashflow with year selector)
@@ -636,7 +645,7 @@ Replaces the previous back-arrow button. Each level is clickable for quick navig
 - Auto-starts dev server (`pnpm dev`) before tests
 - Scripts: `pnpm e2e` (headless), `pnpm e2e:ui` (interactive)
 
-### Test Coverage (123 tests across 7 spec files)
+### Test Coverage (138 tests across 8 spec files)
 - **Authentication** (`e2e/auth.spec.ts`): 8 tests
   - Login form visibility for unauthenticated users
   - Dev quick-login buttons (3 roles: admin, manager, viewer)
