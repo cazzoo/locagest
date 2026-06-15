@@ -39,10 +39,11 @@ _(none remaining)_
 **Proposal**: Add a "Contentieux" tab to `/rent` page. Keep `/late-payments` URL as a redirect for backward compat. Remove "Impayés" from sidebar — its content lives under "Loyers".
 **Implementation**: Added "Contentieux" tab to `/rent` page with full escalation cards, stats, and actions. `/late-payments` redirects to `/rent`. "Impayés" removed from sidebar. E2E tests updated.
 
-#### 2. Merge "IRL / Révisions" and "Régularisation" into "Finances" sub-tabs
+#### 2. Merge "IRL / Révisions" and "Régularisation" into "Finances" sub-tabs ✅ DONE
 **Current**: `/irl` (IRL history + revision previews) and `/regularisation` (charge annual settlement) are standalone pages.
 **Rationale**: Both are periodic financial operations (quarterly rent revision, annual charge settlement). They're used infrequently — when the time comes to apply an IRL revision or run a yearly settlement, the user navigates there, does the action, and leaves. As standalone sidebar items they add visual clutter. Better as tabs within a "Finances" hub page, or accessible via action buttons on the relevant lease/property pages.
 **Proposal**: Create a "Opérations financières" section with tabs (or move them as action buttons on lease detail pages: "Réviser le loyer" and "Régulariser les charges"). Remove from sidebar.
+**Implementation**: Created `/finance-ops` page with two tabs (IRL / Révisions, Régularisation) embedding the existing page components. `/irl` and `/regularisation` URLs redirect to `/finance-ops`. Sidebar entry consolidated to single "Opérations financières" item replacing the two previous entries.
 
 #### 3. Merge "Rapports" and "Bilan comptable" into a unified "Rapports" page with tabs ✅ DONE
 **Current**: `/reports` (annual income/charge per property, owner distribution) and `/bilan` (compte de résultat, bilan simplifié) overlap significantly — both produce annual financial summaries per owner/SCI.
@@ -50,10 +51,11 @@ _(none remaining)_
 **Proposal**: Rename `/reports` to have tabs: "Synthèse" (current reports view), "Bilan comptable" (current bilan view), "Export" (CSV/PDF). Remove standalone "Bilan comptable" from sidebar.
 **Implementation**: Added "Bilan comptable" tab to `/reports` page with full compte de résultat, bilan simplifié, répartition, and par-bien views. `/bilan` redirects to `/reports`. "Bilan comptable" removed from sidebar. E2E tests updated.
 
-#### 4. Merge "Assistant IA" and "Assistant fiscal" into a single AI assistant
+#### 4. Merge "Assistant IA" and "Assistant fiscal" into a single AI assistant ✅ DONE
 **Current**: `/ai` (general AI chat) and `/tax` (tax-specific proposals) use the same LLM infrastructure. The AI assistant already has tax-related tools registered.
 **Rationale**: Splitting the AI into two pages fragments the conversation context. If a user asks the AI assistant about tax optimization, they'd need to switch to the tax page for actionable proposals. The tax assistant's card-based proposal system could be a tab within the AI assistant, or a dedicated "Tax Proposals" section within the AI conversation.
 **Proposal**: Add a "Fiscalité" tab within the AI assistant page. The tab shows the current tax proposal cards (active/snoozed/ignored). The chat interface can trigger tax analysis. Remove standalone "Assistant fiscal" from sidebar.
+**Implementation**: Added top-level tab strip to AI page with "Conversation" and "Propositions fiscales" tabs. Fiscalité tab shows active/snoozed/ignored proposals with ignore/restore actions and a deep link to the full tax assistant page. `/tax` URL redirects to `/ai`. "Assistant fiscal" removed from sidebar.
 
 ### Cross-Page Links & Interconnections
 
@@ -86,18 +88,21 @@ The legal updates page shows regulatory changes but has no link to the actual co
 Property detail pages should show a financial summary card: annual rent income, charges, net yield, vacancy rate. Currently this data is only visible in the `/reports` page. Making it available on the property page means owners can see "how is this property performing?" at a glance.
 **Implementation**: Added "Finances" tab to property detail page. Shows 4 stat cards (annual expected rent, collected rent with collection rate, charges with deductible portion, net cashflow) and a detailed breakdown table. Year selector allows browsing previous years. Deep link to global reports page for owner/category breakdowns.
 
-#### 12. Dashboard — Action-oriented alerts
+#### 12. Dashboard — Action-oriented alerts ✅ DONE
 The dashboard's "Recent Activity" section is purely informational. Add actionable alerts: "3 late payments require attention" (link to rent filtered by late), "DPE expires in 30 days for Studio Toulouse" (link to property), "Lease ending next month" (link to lease). Each alert should have a primary action button, not just be a passive list.
+**Implementation**: Added "Actions requises" section on dashboard with color-coded alert cards for: late payments, expiring documents (30 days), upcoming lease ends (30 days), pending payments needing pointage. Each card has a deep link button to the relevant page. Replaces the previous single-line alert. Added `upcomingLeaseEnds` field to dashboard API.
 
-#### 13. Sidebar — Collapsible groups with "active" section auto-expanded
+#### 13. Sidebar — Collapsible groups with "active" section auto-expanded ✅ DONE
 The new grouped sidebar is a significant improvement. To further enhance it: on mobile, only the group containing the current page should be expanded; other groups should be collapsed by default. On desktop, all groups are visible (current behavior). This reduces scrolling on mobile while keeping the full navigation on desktop.
+**Implementation**: Sidebar group titles are now clickable buttons with chevron icons showing expand/collapse state. Active group (containing current route) auto-expands regardless of state. Users can manually toggle any group. State persists during session.
 
 #### 14. Breadcrumb navigation on detail pages ✅ DONE
 Detail pages (property/:id, tenant/:id, lease/:id, owner/:id) currently have no breadcrumb. Adding "Patrimoine > Propriétés > 12 Rue de la Paix" breadcrumb navigation helps users understand where they are and quickly navigate back to list pages. Especially important after clicking cross-page links (suggestions 5-10 above).
 **Implementation**: Added DaisyUI breadcrumbs on all 4 detail pages. Property/Tenant/Owner have 2-level breadcrumbs (parent list / current entity). Lease detail has a 3-level breadcrumb (Baux / property / Bail · tenant) with the property level clickable for cross-entity navigation. Replaced the previous back-arrow buttons.
 
-#### 15. Global — Quick actions from entity lists
+#### 15. Global — Quick actions from entity lists ✅ DONE
 List pages (properties, tenants, leases, owners) should support row-level quick actions: for a lease → "Record payment", "Send letter"; for a tenant → "Send email"; for a property → "View documents". Currently users must click into the detail page to perform any action. Dropdown action menus on list rows would reduce navigation depth.
+**Implementation**: Added inline quick-action icon buttons on lease list (pointer le loyer, contrat PDF download, détails) and tenant list (mailto email link, détails). Properties use full-card click navigation so no inline actions added.
 
 ## Features implemented
 

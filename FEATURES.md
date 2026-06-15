@@ -476,7 +476,26 @@ Info, Minor, Major, Critical
 ## UI/UX
 
 ### Layout
-- **Sidebar**: Thematic grouped navigation — Accueil (Tableau de bord), Patrimoine (Propriétés, Propriétaires, Baux), Locataires, Finances (Loyers, Charges, IRL/Révisions, Régularisation), Documents (Documents, États des lieux, Correspondance), Intelligence (Assistant IA, Assistant fiscal), Analyses (Rapports, Réglementation), Administration (Utilisateurs, Journal d'activité, Paramètres). Active page highlighted with primary color left border. "Impayés" merged into Loyers as "Contentieux" tab. "Bilan comptable" merged into Rapports as tab
+- **Sidebar**: Thematic grouped navigation — Accueil (Tableau de bord), Patrimoine (Propriétés, Propriétaires, Baux), Locataires, Finances (Loyers, Charges, Opérations financières), Documents (Documents, États des lieux, Correspondance), Intelligence (Assistant IA), Analyses (Rapports, Réglementation), Administration (Utilisateurs, Journal d'activité, Paramètres). Active page highlighted with primary color left border. Collapsible group titles with chevron icons; active group auto-expands. "Impayés" merged into Loyers as "Contentieux" tab. "Bilan comptable" merged into Rapports as tab. "IRL" and "Régularisation" merged into "Opérations financières" page. "Assistant fiscal" merged into Assistant IA as "Propositions fiscales" tab
+
+### Action-Oriented Dashboard Alerts
+Dashboard surfaces a dedicated "Actions requises" section with color-coded alert cards for:
+- Late payments requiring collection (link to Loyers)
+- Documents expiring within 30 days — DPE, diagnostics, insurances (link to Documents)
+- Active leases ending within 30 days — prepare congé or renewal (link to Baux)
+- Pending payments needing pointage this month (link to Loyers)
+Empty state shows "Aucune action requise" success alert when everything is on track
+
+### Page Consolidations
+Multiple standalone pages merged into tab-based hubs for reduced navigation:
+- **Impayés** → "Contentieux" tab in Loyers page
+- **Bilan comptable** → "Bilan comptable" tab in Rapports page
+- **IRL / Révisions + Régularisation** → unified "Opérations financières" page with 2 tabs (URLs `/irl`, `/regularisation` redirect)
+- **Assistant fiscal** → "Propositions fiscales" tab in Assistant IA page (URL `/tax` redirects)
+
+### Quick Actions on Lists
+- **Lease list rows**: Pointer le loyer (icon), Contrat PDF download (icon), Détails
+- **Tenant list rows**: mailto email link (icon), Détails
 
 ### Cross-Page Tab Navigation
 Detail pages aggregate related resources in dedicated tabs, reducing context switching:
