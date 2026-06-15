@@ -96,6 +96,21 @@ test.describe('Legal Updates', () => {
       await expect(cards.first()).toBeVisible()
     }
   })
+
+  test('detail modal shows related documents link for DPE category', async ({ page }) => {
+    await page.goto('/legal')
+    await page.waitForTimeout(500)
+    const dpeRow = page.locator('.table tbody tr').filter({ hasText: 'Nouvelles obligations DPE' })
+    if ((await dpeRow.count()) > 0) {
+      await dpeRow.locator('button').last().click()
+      await page.waitForTimeout(500)
+      await expect(page.getByRole('heading', { name: 'Documents liés' })).toBeVisible()
+      const docLink = page.getByRole('link', { name: /Voir les documents concernés/ })
+      await expect(docLink).toBeVisible()
+      await docLink.click()
+      await expect(page).toHaveURL(/\/documents\?category=dpe/)
+    }
+  })
 })
 
 test.describe('Settings', () => {

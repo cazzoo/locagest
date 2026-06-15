@@ -6,6 +6,7 @@ import {
   Copy,
   ExternalLink,
   Eye,
+  FileText,
   Plus,
   RefreshCw,
   Scale,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 import { type SubmitHandler, useForm } from 'react-hook-form'
+import { Link } from 'react-router'
 import { z } from 'zod'
 import { api } from '../../lib/api-client.ts'
 import { formatDate } from '../../lib/format.ts'
@@ -43,6 +45,20 @@ const CATEGORY_LABELS: Record<LegalCategory, string> = {
   dpe: 'DPE',
   lease_type: 'Type de bail',
   other: 'Autre',
+}
+
+const CATEGORY_TO_DOC_CATEGORY: Partial<Record<LegalCategory, string>> = {
+  insurance: 'insurance',
+  tax: 'tax_notice',
+  dpe: 'dpe',
+  lease_type: 'contract',
+}
+
+const CATEGORY_TO_DOC_LABEL: Partial<Record<LegalCategory, string>> = {
+  insurance: 'Attestations et polices d assurance',
+  tax: 'Avis d imposition et justificatifs fiscaux',
+  dpe: 'DPE et diagnostics immobiliers (gaz, électricité, amiante, plomb)',
+  lease_type: 'Contrats de location et avenants',
 }
 
 const IMPACT_LABELS: Record<LegalImpact, string> = {
@@ -599,6 +615,25 @@ export function LegalUpdatesPage(): React.ReactElement {
                           </span>
                         ))}
                       </div>
+                    </div>
+                  )}
+
+                  {CATEGORY_TO_DOC_CATEGORY[detail.category] && (
+                    <div className="bg-primary/5 border border-primary/20 rounded-lg p-3">
+                      <h4 className="font-semibold text-sm mb-1 flex items-center gap-2">
+                        <FileText className="w-4 h-4 text-primary" />
+                        Documents liés
+                      </h4>
+                      <p className="text-xs text-base-content/70 mb-2">
+                        {CATEGORY_TO_DOC_LABEL[detail.category]}
+                      </p>
+                      <Link
+                        to={`/documents?category=${CATEGORY_TO_DOC_CATEGORY[detail.category]}`}
+                        className="btn btn-outline btn-sm"
+                      >
+                        Voir les documents concernés
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </Link>
                     </div>
                   )}
 

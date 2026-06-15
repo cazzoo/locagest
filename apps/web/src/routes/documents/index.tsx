@@ -31,7 +31,7 @@ import {
 } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { type SubmitHandler, useForm } from 'react-hook-form'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { z } from 'zod'
 import { API_BASE, api } from '../../lib/api-client.ts'
 import { formatDate } from '../../lib/format.ts'
@@ -178,11 +178,13 @@ export function DocumentListPage(): React.ReactElement {
   const uploadModalRef = useRef<HTMLDialogElement>(null)
   const requestModalRef = useRef<HTMLDialogElement>(null)
   const importModalRef = useRef<HTMLDialogElement>(null)
+  const [searchParams] = useSearchParams()
+  const initialCategory = searchParams.get('category') ?? ''
   const [filters, setFilters] = useState<DocumentFilters>({
     entityType: '',
     entityId: '',
     status: '',
-    category: '',
+    category: initialCategory,
   })
 
   const ownersQuery = useQuery({
