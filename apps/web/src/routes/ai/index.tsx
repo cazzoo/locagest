@@ -25,7 +25,6 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import Markdown from 'react-markdown'
-import { Link } from 'react-router'
 import remarkGfm from 'remark-gfm'
 import { z } from 'zod'
 import { API_BASE, api } from '../../lib/api-client.ts'
@@ -260,19 +259,12 @@ function TaxProposalsView(): React.ReactElement {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-bold flex items-center gap-2">
-            <Lightbulb className="w-5 h-5 text-warning" />
-            Propositions fiscales
-          </h1>
-          <p className="text-sm text-base-content/60">
-            Optimisation fiscale pour l'exercice {year}
-          </p>
-        </div>
-        <Link to="/tax" className="btn btn-outline btn-sm">
-          Vue détaillée
-        </Link>
+      <div>
+        <h1 className="text-xl font-bold flex items-center gap-2">
+          <Lightbulb className="w-5 h-5 text-warning" />
+          Propositions fiscales
+        </h1>
+        <p className="text-sm text-base-content/60">Optimisation fiscale pour l'exercice {year}</p>
       </div>
 
       <div role="tablist" className="tabs tabs-sm tabs-boxed">
