@@ -11,7 +11,7 @@ import {
   type Tenant,
 } from '@locagest/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { FileText, Plus } from 'lucide-react'
+import { CreditCard, FileText, Plus } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { type SubmitHandler, useForm } from 'react-hook-form'
 import { Link } from 'react-router'
@@ -305,9 +305,27 @@ function LeaseListContent({
                     <DepositStatusBadge status={lease.depositStatus} />
                   </td>
                   <td className="text-right">
-                    <Link to={`/leases/${lease.id}`} className="btn btn-ghost btn-sm">
-                      Détails
-                    </Link>
+                    <div className="flex gap-1 justify-end">
+                      <Link
+                        to={`/rent?leaseId=${lease.id}`}
+                        className="btn btn-ghost btn-sm btn-square"
+                        title="Pointer le loyer"
+                      >
+                        <CreditCard className="w-4 h-4" />
+                      </Link>
+                      <a
+                        href={`/api/v1/leases/${lease.id}/contract/pdf`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn btn-ghost btn-sm btn-square"
+                        title="Contrat PDF"
+                      >
+                        <FileText className="w-4 h-4" />
+                      </a>
+                      <Link to={`/leases/${lease.id}`} className="btn btn-ghost btn-sm">
+                        Détails
+                      </Link>
+                    </div>
                   </td>
                 </tr>
               )

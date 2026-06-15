@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { type Tenant, tenantCreateSchema } from '@locagest/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus, ShieldCheck, UserCircle } from 'lucide-react'
+import { Mail, Plus, ShieldCheck, UserCircle } from 'lucide-react'
 import { useRef } from 'react'
 import { type SubmitHandler, useForm } from 'react-hook-form'
 import { Link } from 'react-router'
@@ -111,9 +111,20 @@ function TenantListContent({
                   <GuarantorBadge hasGuarantor={Boolean(tenant.guarantorName)} />
                 </td>
                 <td className="text-right">
-                  <Link to={`/tenants/${tenant.id}`} className="btn btn-ghost btn-sm">
-                    Détails
-                  </Link>
+                  <div className="flex gap-1 justify-end">
+                    {tenant.email && (
+                      <a
+                        href={`mailto:${tenant.email}`}
+                        className="btn btn-ghost btn-sm btn-square"
+                        title="Envoyer un email"
+                      >
+                        <Mail className="w-4 h-4" />
+                      </a>
+                    )}
+                    <Link to={`/tenants/${tenant.id}`} className="btn btn-ghost btn-sm">
+                      Détails
+                    </Link>
+                  </div>
                 </td>
               </tr>
             ))}

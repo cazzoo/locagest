@@ -87,7 +87,7 @@ test.describe('Tenants CRUD', () => {
 
   test('views tenant detail', async ({ page }) => {
     await page.goto('/tenants')
-    await page.locator('table tbody tr').first().getByRole('link').click()
+    await page.locator('table tbody tr').first().getByRole('link', { name: 'Détails' }).click()
     await expect(page).toHaveURL(/\/tenants\//)
   })
 })

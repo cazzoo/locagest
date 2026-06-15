@@ -27,7 +27,9 @@ test.describe('Property detail — Documents tab', () => {
     if ((await cards.count()) > 0) {
       await cards.first().click()
       await page.getByRole('tab', { name: /Documents/ }).click()
-      await expect(page.getByText('Documents liés').or(page.getByText('Aucun document'))).toBeVisible()
+      await expect(
+        page.getByText('Documents liés').or(page.getByText('Aucun document')),
+      ).toBeVisible()
     }
   })
 })
@@ -101,13 +103,13 @@ test.describe('Tenant detail — Courrier tab', () => {
 
   test('has Courrier tab on tenant detail', async ({ page }) => {
     await page.goto('/tenants')
-    await page.locator('table tbody tr').first().getByRole('link').click()
+    await page.locator('table tbody tr').first().getByRole('link', { name: 'Détails' }).click()
     await expect(page.getByRole('tab', { name: 'Courrier' })).toBeVisible()
   })
 
   test('Courrier tab shows letters list or empty state', async ({ page }) => {
     await page.goto('/tenants')
-    await page.locator('table tbody tr').first().getByRole('link').click()
+    await page.locator('table tbody tr').first().getByRole('link', { name: 'Détails' }).click()
     await page.getByRole('tab', { name: 'Courrier' }).click()
     await expect(
       page.getByText('Voir dans Correspondance').or(page.getByText('Aucune correspondance')),
@@ -131,7 +133,7 @@ test.describe('Breadcrumbs on detail pages', () => {
 
   test('tenant detail has breadcrumb back to list', async ({ page }) => {
     await page.goto('/tenants')
-    await page.locator('table tbody tr').first().getByRole('link').click()
+    await page.locator('table tbody tr').first().getByRole('link', { name: 'Détails' }).click()
     const breadcrumbs = page.locator('.breadcrumbs')
     await expect(breadcrumbs.getByRole('link', { name: 'Locataires' })).toBeVisible()
     await breadcrumbs.getByRole('link', { name: 'Locataires' }).click()
