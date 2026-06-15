@@ -79,8 +79,9 @@ Each lease should show its entry/exit inventories directly on the lease detail p
 The tenant detail page already has "Emails" tab. It should also show sent letters (from `/letters`) in a "Courrier" tab or section. Currently letters are only visible from the global letters page — but the natural question is "what correspondence has been sent to this tenant?".
 **Implementation**: Added "Courrier" tab on tenant detail page. Lists letters sent to the tenant with type badge, subject, date, and status. Includes "Voir dans Correspondance" deep link.
 
-#### 10. Link "Réglementation" → "Documents" for compliance documents
+#### 10. Link "Réglementation" → "Documents" for compliance documents ✅ DONE
 The legal updates page shows regulatory changes but has no link to the actual compliance documents stored in the document system. Each legal change that affects a property (e.g., DPE requirement change) should link to the relevant compliance documents for that property.
+**Implementation**: Added a "Documents liés" section in the legal update detail modal. Maps legal categories to document categories (insurance → insurance, tax → tax_notice, dpe → dpe, lease_type → contract). Includes explanatory label and a deep-link button to `/documents?category=X`. Documents page now reads `category` from URL search params on initial load to pre-filter.
 
 ### Page Enhancements
 

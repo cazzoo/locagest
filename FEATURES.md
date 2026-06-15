@@ -636,7 +636,7 @@ Replaces the previous back-arrow button. Each level is clickable for quick navig
 - Auto-starts dev server (`pnpm dev`) before tests
 - Scripts: `pnpm e2e` (headless), `pnpm e2e:ui` (interactive)
 
-### Test Coverage (122 tests across 7 spec files)
+### Test Coverage (123 tests across 7 spec files)
 - **Authentication** (`e2e/auth.spec.ts`): 8 tests
   - Login form visibility for unauthenticated users
   - Dev quick-login buttons (3 roles: admin, manager, viewer)
