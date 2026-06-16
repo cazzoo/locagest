@@ -13,6 +13,9 @@ export interface DashboardData {
   upcomingLeaseEnds: number
   vacantProperties: number
   vacancyLostRevenue: number
+  complianceExpired: number
+  complianceExpiring: number
+  complianceMissing: number
   recentActivity: Array<{ type: string; label: string; date: string }>
 }
 
@@ -56,6 +59,7 @@ export async function getDashboard(): Promise<DashboardData> {
     )
 
   const vacancyStats = await computeVacancyStats(now)
+  const complianceStats = await computeComplianceCounts(now)
 
   return {
     propertiesCount: Number(propCount?.count ?? 0),
@@ -68,8 +72,71 @@ export async function getDashboard(): Promise<DashboardData> {
     upcomingLeaseEnds: Number(endingLeases?.count ?? 0),
     vacantProperties: vacancyStats.vacantCount,
     vacancyLostRevenue: vacancyStats.lostRevenue,
+    complianceExpired: complianceStats.expired,
+    complianceExpiring: complianceStats.expiring,
+    complianceMissing: complianceStats.missing,
     recentActivity: [],
   }
+}
+
+async function computeComplianceCounts(now: Date): Promise<{
+  expired: number
+  expiring: number
+  missing: number
+}> {
+  const db = getDb()
+  const ninetyDaysAhead = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000)
+
+  const allProperties = await db.select({ id: properties.id }).from(properties)
+  if (allProperties.length === 0) {
+    return { expired: 0, expiring: 0, missing: 0 }
+  }
+
+  const MANDATORY = [
+    'dpe',
+    'gas_certificate',
+    'electric_certificate',
+    'amiante',
+    'plomb',
+    'ernt',
+    'erp',
+    'insurance',
+    'insurance_policy',
+  ]
+  const propDocs = await db
+    .select({
+      entityId: documents.entityId,
+      category: documents.category,
+      expiryDate: documents.expiryDate,
+    })
+    .from(documents)
+    .where(and(eq(documents.entityType, 'property')))
+
+  const latestByPropCategory = new Map<string, Date | null>()
+  for (const d of propDocs) {
+    if (!MANDATORY.includes(d.category)) continue
+    const key = `${d.entityId}:${d.category}`
+    const existing = latestByPropCategory.get(key)
+    if (!existing || (d.expiryDate && existing && d.expiryDate > existing)) {
+      latestByPropCategory.set(key, d.expiryDate ?? null)
+    }
+  }
+
+  let expired = 0
+  let expiring = 0
+  let missing = 0
+  for (const prop of allProperties) {
+    for (const cat of MANDATORY) {
+      const expiry = latestByPropCategory.get(`${prop.id}:${cat}`)
+      if (!expiry) {
+        missing++
+        continue
+      }
+      if (expiry < now) expired++
+      else if (expiry <= ninetyDaysAhead) expiring++
+    }
+  }
+  return { expired, expiring, missing }
 }
 
 interface VacancyStats {

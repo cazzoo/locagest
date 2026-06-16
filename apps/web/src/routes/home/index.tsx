@@ -10,6 +10,7 @@ import {
   History,
   List,
   Receipt,
+  ShieldCheck,
   Users,
 } from 'lucide-react'
 import { useState } from 'react'
@@ -29,16 +30,19 @@ interface DashboardData {
   upcomingLeaseEnds: number
   vacantProperties: number
   vacancyLostRevenue: number
+  complianceExpired: number
+  complianceExpiring: number
+  complianceMissing: number
 }
 
 type CalendarEvent = {
   id: string
   date: string
-  type: 'lease_start' | 'lease_end' | 'rent_due' | 'document_expiry'
+  type: 'lease_start' | 'lease_end' | 'rent_due' | 'document_expiry' | 'compliance'
   label: string
   detail: string
   entityId: string
-  entityType: 'lease' | 'payment' | 'document'
+  entityType: 'lease' | 'payment' | 'document' | 'property'
 }
 
 type CalView = 'month' | 'year' | 'upcoming'
@@ -55,6 +59,12 @@ const EVENT_STYLES: Record<
     badge: 'badge-error',
     label: 'Expiration',
     icon: AlertTriangle,
+  },
+  compliance: {
+    bg: 'bg-secondary/10',
+    badge: 'badge-secondary',
+    label: 'Conformité',
+    icon: ShieldCheck,
   },
 }
 
@@ -79,6 +89,7 @@ const EVENT_TYPE_LINKS: Record<CalendarEvent['entityType'], string> = {
   lease: '/leases',
   payment: '/rent',
   document: '/documents',
+  property: '/properties',
 }
 
 export function HomePage(): React.ReactElement {
@@ -106,6 +117,9 @@ export function HomePage(): React.ReactElement {
     upcomingLeaseEnds: 0,
     vacantProperties: 0,
     vacancyLostRevenue: 0,
+    complianceExpired: 0,
+    complianceExpiring: 0,
+    complianceMissing: 0,
   }
 
   const fmt = (v: number) => formatCurrency(v)
@@ -202,6 +216,9 @@ export function HomePage(): React.ReactElement {
         upcomingLeaseEnds={d.upcomingLeaseEnds}
         vacantProperties={d.vacantProperties}
         vacancyLostRevenue={d.vacancyLostRevenue}
+        complianceExpired={d.complianceExpired}
+        complianceExpiring={d.complianceExpiring}
+        complianceMissing={d.complianceMissing}
       />
 
       <CalendarSection />
@@ -260,6 +277,9 @@ function ActionAlertsSection({
   upcomingLeaseEnds,
   vacantProperties,
   vacancyLostRevenue,
+  complianceExpired,
+  complianceExpiring,
+  complianceMissing,
 }: {
   latePayments: number
   pendingPayments: number
@@ -267,6 +287,9 @@ function ActionAlertsSection({
   upcomingLeaseEnds: number
   vacantProperties: number
   vacancyLostRevenue: number
+  complianceExpired: number
+  complianceExpiring: number
+  complianceMissing: number
 }): React.ReactElement {
   interface AlertItem {
     key: string
@@ -279,6 +302,21 @@ function ActionAlertsSection({
   }
 
   const alerts: AlertItem[] = []
+  if (complianceExpired > 0 || complianceExpiring > 0 || complianceMissing > 0) {
+    const parts: string[] = []
+    if (complianceExpired > 0) parts.push(`${complianceExpired} expiré(s)`)
+    if (complianceExpiring > 0) parts.push(`${complianceExpiring} expirent sous 90j`)
+    if (complianceMissing > 0) parts.push(`${complianceMissing} manquant(s)`)
+    alerts.push({
+      key: 'compliance',
+      icon: ShieldCheck,
+      iconColor: 'text-error',
+      border: 'border-l-error',
+      message: `Conformité : ${parts.join(' — ')} (DPE, gaz, électricité, amiante, plomb, assurance…)`,
+      action: 'Voir la conformité',
+      to: '/properties',
+    })
+  }
   if (vacantProperties > 0) {
     const lostInfo =
       vacancyLostRevenue > 0 ? ` — perte estimée ${formatCurrency(vacancyLostRevenue)}` : ''
