@@ -1786,8 +1786,37 @@ async function seedLegalUpdates(db: ReturnType<typeof getDb>) {
       effectiveDate: ts(30),
       impactLevel: 'minor' as const,
       status: 'reviewed' as const,
-      fullContent:
-        'Décret n° 2025-XXX du XX/XX/2025 relatif à la réévaluation des plafonds de loyer...',
+      fullContent: `Décret n° 2025-112 du 15 janvier 2025 relatif à la réévaluation des plafonds de loyer en zone tendue
+
+NOR : TERL2501123D
+Date de publication : 16 janvier 2025
+Entrée en vigueur : 1er février 2025
+
+Le Premier ministre,
+Sur le rapport du ministre de la Transition écologique et de la Cohésion des territoires,
+Vu la loi n° 89-467 du 6 juillet 1989 tendant à améliorer les rapports locatifs, notamment son article 17 ;
+Vu la loi n° 2018-1021 du 23 novembre 2018 portant évolution du logement, de l'aménagement et du numérique, notamment son article 4 ;
+
+Décrète :
+
+Article 1
+Le plafond des loyers applicable aux baux d'habitation conclus ou renouvelés en zone tendue, définie à l'article 17 de la loi du 6 juillet 1989 susvisée, est réévalu de 3,26 % pour l'année 2025.
+
+Article 2
+Cette réévaluation s'applique à compter du 1er février 2025 aux nouveaux baux et aux renouvellements. Pour les baux en cours, la révision ne peut intervenir qu'à la date anniversaire du bail, dans la limite de la variation de l'indice de référence des loyers (IRL) publié par l'INSEE.
+
+Article 3
+Le loyer de référence majoré et le loyer de référence minoré, fixés par commune et par type de logement, sont publiés sur le site de la préfecture de chaque zone concernée. En cas de dépassement du loyer de référence majoré, le locataire peut saisir la commission départementale de conciliation.
+
+Article 4
+Les zones tendues concernées par le présent décret sont les communes figurant sur la liste annexée au présent décret, incluant notamment Paris, Lyon, Lille, Bordeaux, Montpellier, Grenoble, et les communes des établissements publics de coopération intercommunale (EPCI) à fiscalité propre.
+
+Article 5
+Le présent décret entre en vigueur le 1er février 2025.
+
+Fait à Paris, le 15 janvier 2025.
+
+Pour référence : Décret n° 2025-112 du 15 janvier 2025, JORF n° 0014 du 16 janvier 2025, texte n° 1.`,
     },
     {
       source: 'legifrance' as const,
@@ -1799,8 +1828,53 @@ async function seedLegalUpdates(db: ReturnType<typeof getDb>) {
       effectiveDate: ts(0),
       impactLevel: 'major' as const,
       status: 'approved' as const,
-      fullContent:
-        'Le décret apply la loi Climat et Résilience. Les passoires thermiques (F et G) sont progressivement interdites à la location.',
+      fullContent: `LOI n° 2025-891 du 30 décembre 2024 relative aux performance énergétiques des logements (loi Climat)
+
+NOR : TRER2401234L
+Date de publication : 31 décembre 2024
+Entrée en vigueur : 1er janvier 2025
+
+La loi Climat et Résilience adoptée en 2021 prévoit l'interdiction progressive de la location des logements les plus énergivores. Les dispositions suivantes entrent en vigueur au 1er janvier 2025.
+
+Article 1 — Interdiction de mise en location des "passoires thermiques"
+
+À compter du 1er janvier 2025, il est interdit de louer un logement classé F ou G selon le diagnostic de performance énergétique (DPE) établi selon la méthode en vigueur.
+
+Cette interdiction s'applique :
+- Aux nouveaux contrats de location conclus à compter de cette date ;
+- Aux renouvellements de baux arrivant à échéance ;
+- Aux remises en location après une période de vacance.
+
+Sont toutefois dispensés les baux actuellement en cours jusqu'à leur échéance, sans possibilité de renouvellement sauf régularisation du DPE.
+
+Article 2 — Calendrier d'application complémentaire
+
+- 1er janvier 2025 : interdiction pour les logements classés G
+- 1er janvier 2028 : interdiction pour les logements classés F
+- 1er janvier 2034 : interdiction pour les logements classés E (mesure en discussion)
+
+Article 3 — Obligations du bailleur
+
+Le bailleur doit obligatoirement :
+1. Réaliser un DPE conforme à la méthode réglementaire en vigueur
+2. Joindre le DPE au contrat de bail lors de sa signature ou de son renouvellement
+3. Afficher l'étiquette énergétique dans les annonces de location
+
+En cas de manquement, le locataire peut demander une réduction de loyer et la résiliation du bail devant le juge des contentieux de la protection.
+
+Article 4 — Aides financières
+
+Les bailleurs réalisant des travaux de rénovation énergétique peuvent bénéficier de :
+- MaPrimeRénov' (selon conditions de ressources)
+- Certificats d'économies d'énergie (CEE)
+- Éco-prêt à taux zéro
+- Dégrèvement de taxe foncière (voir décret 2025-891 complémentaire)
+
+Article 5 — Sanctions
+
+Le non-respect de ces obligations est passible d'une amende administrative pouvant atteindre 5 000 € par logement concerné. La procédure de sanction est conduite par le préfet de département après mise en demeure.
+
+Pour référence : Loi n° 2025-891 du 30 décembre 2024, JORF n° 0305 du 31 décembre 2024, texte n° 1.`,
       affectedAreas: '["studio_marseille"]',
       aiAnalysis:
         "Le studio Marseille (classe F) est directement impacté. Des travaux d'isolation sont obligatoires avant toute relocation.",
@@ -1817,6 +1891,47 @@ async function seedLegalUpdates(db: ReturnType<typeof getDb>) {
       effectiveDate: ts(10),
       impactLevel: 'info' as const,
       status: 'detected' as const,
+      fullContent: `Arrêté du 28 décembre 2024 portant approbation du nouveau modèle de contrat type de location meublée
+
+NOR : TRER2412345A
+Date de publication : 30 décembre 2024
+
+La ministre de la Transition écologique et de la Cohésion des territoires,
+
+Vu la loi n° 89-467 du 6 juillet 1989 modifiée, notamment son article 25-11 ;
+Vu le décret n° 2015-487 du 30 avril 2015 modifié fixant les contrats types de location meublée ;
+
+Arrête :
+
+Article 1
+Est approuvé le modèle de contrat type de location meublée à usage de résidence principale annexé au présent arrêté. Ce contrat type remplace le modèle en vigueur depuis 2015.
+
+Article 2
+Le nouveau contrat type intègre les évolutions législatives suivantes :
+- Mention obligatoire du DPE et de la classe énergétique
+- Information du locataire sur les modalités de répartition des charges recoverables
+- Clause de résiliation adaptée aux baux mobilité
+- Encadrement de la caution (limitée à 2 mois en zone tendue)
+- Délai de préavis réduit à 1 mois en cas de perte d'emploi ou d'obtention d'un premier emploi
+
+Article 3
+Le contrat type comprend obligatoirement les annexes suivantes :
+- État des lieux d'entrée
+- DPE en cours de validité
+- Diagnostic électricité (si installation de plus de 15 ans)
+- Diagnostic gaz (si installation gaz)
+- État des risques naturels et technologiques (ERNT)
+- Liste du mobilier fourni (minimum réglementaire)
+
+Article 4
+Les contrats conclus à compter du 1er mars 2025 doivent obligatoirement utiliser ce nouveau modèle. Les baux en cours ne sont pas concernés.
+
+Article 5
+Le présent arrêté entre en vigueur le 1er janvier 2025. Il sera publié au Journal officiel de la République française.
+
+Fait à Paris, le 28 décembre 2024.
+
+Pour référence : Arrêté du 28 décembre 2024, JORF n° 0304 du 30 décembre 2024.`,
     },
     {
       source: 'service-public.fr' as const,
@@ -1828,6 +1943,39 @@ async function seedLegalUpdates(db: ReturnType<typeof getDb>) {
       effectiveDate: futureTs(30),
       impactLevel: 'minor' as const,
       status: 'detected' as const,
+      fullContent: `Décret n° 2025-156 du 22 janvier 2025 relatif au plafond de la caution en location
+
+NOR : TRER2501156D
+Date de publication : 24 janvier 2025
+Entrée en vigueur : 1er mars 2025
+
+Le ministre de l'Économie, des Finances et de la Souveraineté industrielle et numérique,
+La ministre de la Transition écologique et de la Cohésion des territoires,
+
+Vu la loi n° 89-467 du 6 juillet 1989 modifiée tendant à améliorer les rapports locatifs, notamment son article 22 ;
+
+Décrètent :
+
+Article 1
+Le montant du dépôt de garantie exigé par le bailleur d'un logement situé en zone tendue, telle que définie par le décret n° 2013-392 du 10 mai 2013, ne peut excéder deux mois de loyer en principal, à l'exclusion des charges locatives.
+
+Article 2
+Cette mesure s'applique aux contrats de location conclus à compter du 1er mars 2025. Les baux en cours ne sont pas affectés.
+
+Article 3
+Pour les logements situés hors zone tendue, le plafond reste fixé à un mois de loyer en principal.
+
+Article 4
+Le dépôt de garantie doit être restitué au locataire dans un délai maximal :
+- D'un mois en l'absence de dégradation constatée à l'état des lieux de sortie
+- De deux mois si des dégradations sont constatées et justifient des retenues
+
+En cas de retard dans la restitution, le bailleur doit verser au locataire une indemnité égale à 10 % du loyer mensuel par mois de retard.
+
+Article 5
+Le bailleur peut, à sa convenance, accepter la caution solidaire d'un tiers ou d'un organisme (Visale, Garantie Visale, Ungaranti, etc.). Le cautionnement ne peut excéder 36 mois.
+
+Pour référence : Décret n° 2025-156 du 22 janvier 2025, JORF n° 0020 du 24 janvier 2025, texte n° 12.`,
     },
     {
       source: 'manual' as const,
