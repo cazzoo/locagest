@@ -5,6 +5,7 @@ import {
   PROPERTY_TYPES,
   type Property,
   propertyCreateSchema,
+  type RentPayment,
 } from '@locagest/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Building2, MapPin, Maximize2, Plus, Users } from 'lucide-react'
@@ -41,10 +42,30 @@ export function PropertyListPage(): React.ReactElement {
     queryKey: ['properties-leases-summary'],
     queryFn: () => unwrap(api.get<Lease[]>(`/api/v1/leases`)),
   })
+  const paymentsQuery = useQuery({
+    queryKey: ['properties-rent-status', new Date().getFullYear(), new Date().getMonth() + 1],
+    queryFn: () =>
+      unwrap(
+        api.get<RentPayment[]>(
+          `/api/v1/rent?periodYear=${new Date().getFullYear()}&periodMonth=${new Date().getMonth() + 1}`,
+        ),
+      ),
+  })
 
-  const occupiedPropertyIds = new Set(
-    (leasesQuery.data ?? []).filter((l) => l.status === 'active').map((l) => l.propertyId),
-  )
+  const activeLeaseByProperty = new Map<string, string>()
+  for (const lease of leasesQuery.data ?? []) {
+    if (lease.status === 'active') activeLeaseByProperty.set(lease.propertyId, lease.id)
+  }
+  const rentStatusByLease = new Map<string, RentPayment['status']>()
+  for (const payment of paymentsQuery.data ?? []) {
+    rentStatusByLease.set(payment.leaseId, payment.status)
+  }
+  const rentStatusByProperty = new Map<string, RentPayment['status'] | undefined>()
+  for (const [propertyId, leaseId] of activeLeaseByProperty) {
+    rentStatusByProperty.set(propertyId, rentStatusByLease.get(leaseId))
+  }
+
+  const occupiedPropertyIds = new Set(activeLeaseByProperty.keys())
 
   return (
     <div className="space-y-6">
@@ -65,7 +86,11 @@ export function PropertyListPage(): React.ReactElement {
         </button>
       </header>
 
-      <PropertyListContent query={propertiesQuery} occupiedPropertyIds={occupiedPropertyIds} />
+      <PropertyListContent
+        query={propertiesQuery}
+        occupiedPropertyIds={occupiedPropertyIds}
+        rentStatusByProperty={rentStatusByProperty}
+      />
 
       <CreatePropertyModal modalRef={modalRef} />
     </div>
@@ -75,9 +100,11 @@ export function PropertyListPage(): React.ReactElement {
 function PropertyListContent({
   query,
   occupiedPropertyIds,
+  rentStatusByProperty,
 }: {
   query: ReturnType<typeof useQuery<PropertyWithOwners[]>>
   occupiedPropertyIds: Set<string>
+  rentStatusByProperty: Map<string, RentPayment['status'] | undefined>
 }): React.ReactElement {
   if (query.isLoading) {
     return (
@@ -121,18 +148,37 @@ function PropertyListContent({
           key={property.id}
           property={property}
           isVacant={!occupiedPropertyIds.has(property.id)}
+          rentStatus={rentStatusByProperty.get(property.id)}
         />
       ))}
     </div>
   )
 }
 
+const RENT_STATUS_BADGE: Record<string, string> = {
+  pending: 'badge-warning',
+  partial: 'badge-warning',
+  late: 'badge-error',
+  paid: 'badge-success',
+  cancelled: 'badge-ghost',
+}
+
+const RENT_STATUS_LABEL: Record<string, string> = {
+  pending: 'Loyer en attente',
+  partial: 'Loyer partiel',
+  late: 'Loyer en retard',
+  paid: 'Loyer payé',
+  cancelled: 'Annulé',
+}
+
 export function PropertyCard({
   property,
   isVacant,
+  rentStatus,
 }: {
   property: PropertyWithOwners
   isVacant?: boolean
+  rentStatus?: RentPayment['status']
 }): React.ReactElement {
   return (
     <Link
@@ -144,6 +190,11 @@ export function PropertyCard({
           <h2 className="card-title text-base">{property.name}</h2>
           <div className="flex items-center gap-1 flex-wrap justify-end">
             {isVacant && <span className="badge badge-error badge-sm">Vacant</span>}
+            {rentStatus && !isVacant && (
+              <span className={`badge badge-sm ${RENT_STATUS_BADGE[rentStatus] ?? 'badge-ghost'}`}>
+                {RENT_STATUS_LABEL[rentStatus] ?? rentStatus}
+              </span>
+            )}
             <span className="badge badge-outline">
               {PROPERTY_TYPE_LABELS[property.type] ?? property.type}
             </span>

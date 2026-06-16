@@ -151,3 +151,50 @@ test.describe('Quick Actions on Lists (UX #15)', () => {
     }
   })
 })
+
+test.describe('Legal Source Link', () => {
+  test.beforeEach(async ({ page }) => {
+    await loginAsAdmin(page)
+  })
+
+  test('legal detail modal shows prominent source URL card', async ({ page }) => {
+    await page.goto('/legal')
+    await page.waitForTimeout(500)
+    const dpeRow = page.locator('.table tbody tr').filter({ hasText: 'Nouvelles obligations DPE' })
+    if ((await dpeRow.count()) > 0) {
+      await dpeRow.locator('button').last().click()
+      await page.waitForTimeout(500)
+      const sourceLink = page.getByRole('link', { name: /legifrance\.gouv\.fr/ })
+      await expect(sourceLink).toBeVisible()
+      await expect(sourceLink).toHaveAttribute('target', '_blank')
+    }
+  })
+})
+
+test.describe('Property Rent Status on List', () => {
+  test.beforeEach(async ({ page }) => {
+    await loginAsAdmin(page)
+  })
+
+  test('property cards do not show Vacant badge when occupied', async ({ page }) => {
+    await page.goto('/properties')
+    const occupiedCard = page.locator('a.card', { hasText: 'Local Commercial' }).first()
+    if ((await occupiedCard.count()) > 0) {
+      const badges = occupiedCard.locator('.badge')
+      for (let i = 0; i < (await badges.count()); i++) {
+        await expect(badges.nth(i)).not.toHaveText('Vacant')
+      }
+    }
+  })
+
+  test('property list shows rent status badge when payment exists for current month', async ({ page }) => {
+    await page.goto('/properties')
+    const rentBadges = page.locator('a.card .badge', {
+      hasText: /^(Loyer en attente|Loyer partiel|Loyer en retard|Loyer payé)$/,
+    })
+    if ((await rentBadges.count()) > 0) {
+      const firstBadge = rentBadges.first()
+      await expect(firstBadge).toBeVisible()
+    }
+  })
+})

@@ -218,6 +218,13 @@ function OccupationStatus({ propertyId }: { propertyId: string }): React.ReactEl
     firstName: string
     lastName: string
   }
+  interface PaymentSummary {
+    id: string
+    leaseId: string
+    status: 'pending' | 'partial' | 'paid' | 'late' | 'cancelled'
+    periodYear: number
+    periodMonth: number
+  }
 
   const { data: leases = [] } = useQuery({
     queryKey: ['property-occupation', propertyId],
@@ -226,6 +233,16 @@ function OccupationStatus({ propertyId }: { propertyId: string }): React.ReactEl
   const { data: tenants = [] } = useQuery({
     queryKey: ['tenants'],
     queryFn: () => unwrap(api.get<TenantSummary[]>('/api/v1/tenants')),
+  })
+  const now = new Date()
+  const { data: currentPayments = [] } = useQuery({
+    queryKey: ['property-current-rent', propertyId, now.getFullYear(), now.getMonth() + 1],
+    queryFn: () =>
+      unwrap(
+        api.get<PaymentSummary[]>(
+          `/api/v1/rent?periodYear=${now.getFullYear()}&periodMonth=${now.getMonth() + 1}`,
+        ),
+      ),
   })
 
   const activeLease = leases.find((l) => l.status === 'active')
@@ -245,11 +262,34 @@ function OccupationStatus({ propertyId }: { propertyId: string }): React.ReactEl
   }
 
   const tenant = tenants.find((t) => t.id === activeLease.tenantId)
+  const currentPayment = currentPayments.find((p) => p.leaseId === activeLease.id)
+  const rentStatus = currentPayment?.status
+  const rentLabel = rentStatus
+    ? rentStatus === 'paid'
+      ? 'Loyer payé'
+      : rentStatus === 'late'
+        ? 'Loyer en retard'
+        : rentStatus === 'pending'
+          ? 'Loyer en attente'
+          : rentStatus === 'partial'
+            ? 'Loyer partiel'
+            : null
+    : null
+  const rentColor =
+    rentStatus === 'paid'
+      ? 'text-success'
+      : rentStatus === 'late'
+        ? 'text-error'
+        : rentStatus === 'pending' || rentStatus === 'partial'
+          ? 'text-warning'
+          : ''
+
   return (
     <>
       <div className="stat-value text-success">Loué</div>
       <div className="stat-desc">
         {tenant ? `${tenant.firstName} ${tenant.lastName}` : 'Locataire inconnu'}
+        {rentLabel && <span className={`ml-1 ${rentColor}`}>· {rentLabel}</span>}
       </div>
     </>
   )
