@@ -4,6 +4,7 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 import { requireAuth, requireRole } from '../middleware/auth.ts'
 import * as backup from '../services/backup.ts'
+import * as dataExport from '../services/data-export.ts'
 
 const backupRoutes = new Hono()
 
@@ -30,6 +31,33 @@ backupRoutes.get('/download/:filename', requireAuth, requireRole('admin'), async
   return c.body(buffer, 200, {
     'Content-Type': 'application/gzip',
     'Content-Disposition': `attachment; filename="${filename}"`,
+  })
+})
+
+backupRoutes.get('/export/:type', requireAuth, async (c) => {
+  const type = c.req.param('type')
+  const validTypes = ['properties', 'tenants', 'leases', 'rent-payments', 'charges', 'all'] as const
+  if (!validTypes.includes(type as (typeof validTypes)[number])) {
+    return c.json(
+      { ok: false, error: { code: 'INVALID_TYPE', message: 'Type d export invalide' } },
+      400,
+    )
+  }
+  const csv =
+    type === 'properties'
+      ? await dataExport.exportProperties()
+      : type === 'tenants'
+        ? await dataExport.exportTenants()
+        : type === 'leases'
+          ? await dataExport.exportLeases()
+          : type === 'rent-payments'
+            ? await dataExport.exportRentPayments()
+            : type === 'charges'
+              ? await dataExport.exportCharges()
+              : await dataExport.exportAll()
+  return c.body(csv, 200, {
+    'Content-Type': 'text/csv; charset=utf-8',
+    'Content-Disposition': `attachment; filename="locagest-${type}-${new Date().toISOString().slice(0, 10)}.csv"`,
   })
 })
 

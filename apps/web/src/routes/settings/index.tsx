@@ -10,6 +10,7 @@ import {
   Bell,
   Brain,
   Download,
+  FileSpreadsheet,
   HardDrive,
   Mail,
   MessageSquare,
@@ -27,7 +28,7 @@ import { z } from 'zod'
 import { api } from '../../lib/api-client.ts'
 import { unwrap } from '../../lib/unwrap.ts'
 
-type Tab = 'ai' | 'notifications' | 'backup'
+type Tab = 'ai' | 'notifications' | 'backup' | 'export'
 
 interface LlmSettingsResponse {
   provider: LlmProvider
@@ -88,11 +89,21 @@ export function SettingsPage(): React.ReactElement {
           <Bell className="w-4 h-4" />
           Notifications
         </button>
+        <button
+          type="button"
+          role="tab"
+          className={`tab gap-2 ${activeTab === 'export' ? 'tab-active' : ''}`}
+          onClick={() => setActiveTab('export')}
+        >
+          <FileSpreadsheet className="w-4 h-4" />
+          Import / Export
+        </button>
       </div>
 
       {activeTab === 'ai' && <AiSettingsTab />}
       {activeTab === 'notifications' && <NotificationsTab />}
       {activeTab === 'backup' && <BackupTab />}
+      {activeTab === 'export' && <ExportTab />}
     </div>
   )
 }
@@ -1199,6 +1210,59 @@ function BackupTab(): React.ReactElement {
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+function ExportTab(): React.ReactElement {
+  const exports = [
+    { type: 'properties', label: 'Propriétés', desc: 'Nom, adresse, surface, DPE, propriétaires' },
+    { type: 'tenants', label: 'Locataires', desc: 'Nom, contact, revenus, garant' },
+    { type: 'leases', label: 'Baux', desc: 'Référence, propriété, locataire, loyer, statut' },
+    {
+      type: 'rent-payments',
+      label: 'Paiements de loyers',
+      desc: 'Période, montant, statut, méthode',
+    },
+    { type: 'charges', label: 'Charges', desc: 'Catégorie, montant, date, déductibilité' },
+    { type: 'all', label: 'Toutes les données', desc: 'Export combiné de toutes les entités' },
+  ]
+
+  return (
+    <div className="space-y-4">
+      <div className="card bg-base-100 border border-base-300">
+        <div className="card-body">
+          <h3 className="font-semibold text-lg flex items-center gap-2">
+            <FileSpreadsheet className="w-5 h-5" />
+            Export de données (CSV)
+          </h3>
+          <p className="text-sm text-base-content/60 mb-4">
+            Téléchargez vos données au format CSV pour les importer dans Excel, Google Sheets ou un
+            autre outil.
+          </p>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {exports.map((exp) => (
+              <div
+                key={exp.type}
+                className="flex items-center justify-between p-4 bg-base-200 rounded-lg"
+              >
+                <div>
+                  <p className="font-medium">{exp.label}</p>
+                  <p className="text-xs text-base-content/50">{exp.desc}</p>
+                </div>
+                <a
+                  href={`/api/v1/backup/export/${exp.type}`}
+                  className="btn btn-outline btn-sm gap-2"
+                >
+                  <Download className="w-4 h-4" />
+                  CSV
+                </a>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
     </div>
   )
 }
