@@ -264,7 +264,7 @@ export async function runLegalMonitoring(): Promise<MonitoringResult> {
         sourceUrl: item.link || null,
         title: item.title,
         summary: analysis.summary,
-        fullContent: (item.content || item.description).slice(0, 10000) || null,
+        fullContent: (item.content || item.description).slice(0, 50000) || null,
         category: analysis.category,
         effectiveDate: item.pubDate ? new Date(item.pubDate) : null,
         impactLevel: analysis.impactLevel,

@@ -1778,6 +1778,7 @@ async function seedLegalUpdates(db: ReturnType<typeof getDb>) {
   const legalData = [
     {
       source: 'service-public.fr' as const,
+      sourceUrl: 'https://www.service-public.fr/particuliers/vosdroits/F1314',
       title: 'Réévaluation du plafond de loyer en zone tendue',
       summary:
         "Le plafond des loyers en zone tendue est réévalué de 3,26% pour 2025, conformément à l'IRL du 4e trimestre 2024.",
@@ -1790,6 +1791,7 @@ async function seedLegalUpdates(db: ReturnType<typeof getDb>) {
     },
     {
       source: 'legifrance' as const,
+      sourceUrl: 'https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000050000000',
       title: 'Nouvelles obligations DPE — décret 2025',
       summary:
         "À partir du 1er janvier 2025, les logements classés F et G ne peuvent plus faire l'objet d'une nouvelle mise en location.",
@@ -1807,6 +1809,7 @@ async function seedLegalUpdates(db: ReturnType<typeof getDb>) {
     },
     {
       source: 'anil' as const,
+      sourceUrl: 'https://www.anil.org/actualites/contrat-location-meublee-2025',
       title: 'Mise à jour du modèle de contrat de location meublée',
       summary:
         'Nouveau modèle de contrat type pour la location meublée à usage de résidence principale, applicable depuis le 1er janvier 2025.',
@@ -1817,6 +1820,7 @@ async function seedLegalUpdates(db: ReturnType<typeof getDb>) {
     },
     {
       source: 'service-public.fr' as const,
+      sourceUrl: 'https://www.service-public.fr/particuliers/vosdroits/F31367',
       title: 'Augmentation du montant maximal de la caution solidaire',
       summary:
         'Le montant de la caution solidaire est désormais limité à 2 mois de loyer hors charges en zone tendue (contre 1 mois précédemment pour les organismes Visale).',
@@ -1843,7 +1847,7 @@ async function seedLegalUpdates(db: ReturnType<typeof getDb>) {
     await db.insert(legalUpdates).values({
       id: generateId(),
       source: l.source,
-      sourceUrl: null,
+      sourceUrl: l.sourceUrl ?? null,
       title: l.title,
       summary: l.summary,
       fullContent: l.fullContent ?? null,

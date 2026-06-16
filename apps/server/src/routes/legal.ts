@@ -82,7 +82,7 @@ legalRoutes.post(
     z.object({
       title: z.string().min(1).max(500),
       summary: z.string().min(1).max(2000),
-      fullContent: z.string().max(10000).optional(),
+      fullContent: z.string().max(50000).optional(),
       sourceUrl: z.string().url().optional().or(z.literal('')),
       category: categoryEnum,
       impactLevel: impactEnum,

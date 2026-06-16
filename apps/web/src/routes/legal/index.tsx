@@ -139,7 +139,7 @@ interface SourceInfo {
 const createSchema = z.object({
   title: z.string().min(1, 'Titre requis').max(500),
   summary: z.string().min(1, 'Résumé requis').max(2000),
-  fullContent: z.string().max(10000).optional(),
+  fullContent: z.string().max(50000).optional(),
   sourceUrl: z.string().optional(),
   category: z.enum([
     'rent',
@@ -526,7 +526,7 @@ export function LegalUpdatesPage(): React.ReactElement {
                   </button>
                 </div>
 
-                <div className="flex gap-2 flex-wrap mb-4">
+                <div className="flex gap-2 flex-wrap mb-3">
                   <span className={`badge ${STATUS_BADGE[detail.status]}`}>
                     {STATUS_LABELS[detail.status]}
                   </span>
@@ -537,29 +537,36 @@ export function LegalUpdatesPage(): React.ReactElement {
                   <span className="badge badge-outline">{SOURCE_LABELS[detail.source]}</span>
                 </div>
 
+                {detail.sourceUrl && (
+                  <a
+                    href={detail.sourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-2 mb-4 p-3 bg-base-200 rounded-lg hover:bg-base-300 transition-colors"
+                  >
+                    <ExternalLink className="w-4 h-4 text-primary shrink-0" />
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-xs text-base-content/60">Source</span>
+                      <span className="block text-sm font-medium truncate">{detail.sourceUrl}</span>
+                    </span>
+                  </a>
+                )}
+
                 <div className="space-y-4">
                   <div>
                     <h4 className="font-semibold text-sm mb-1">Résumé</h4>
                     <p className="text-sm whitespace-pre-wrap">{detail.summary}</p>
                   </div>
 
-                  {detail.sourceUrl && (
-                    <div>
-                      <a
-                        href={detail.sourceUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="link link-primary text-sm flex items-center gap-1"
-                      >
-                        Voir la source <ExternalLink className="w-3 h-3" />
-                      </a>
-                    </div>
-                  )}
-
                   {detail.fullContent && (
                     <div>
-                      <h4 className="font-semibold text-sm mb-1">Contenu complet</h4>
-                      <div className="bg-base-200 rounded-lg p-3 text-sm max-h-48 overflow-y-auto whitespace-pre-wrap">
+                      <div className="flex items-center justify-between mb-1">
+                        <h4 className="font-semibold text-sm">Contenu complet</h4>
+                        <span className="text-xs text-base-content/50">
+                          {detail.fullContent.length.toLocaleString('fr-FR')} caractères
+                        </span>
+                      </div>
+                      <div className="bg-base-200 rounded-lg p-4 text-sm max-h-[60vh] overflow-y-auto whitespace-pre-wrap leading-relaxed">
                         {detail.fullContent}
                       </div>
                     </div>
@@ -579,7 +586,7 @@ export function LegalUpdatesPage(): React.ReactElement {
                           <Copy className="w-3 h-3" />
                         </button>
                       </div>
-                      <div className="bg-base-200 rounded-lg p-3 text-sm max-h-48 overflow-y-auto whitespace-pre-wrap">
+                      <div className="bg-base-200 rounded-lg p-4 text-sm max-h-96 overflow-y-auto whitespace-pre-wrap leading-relaxed">
                         {detail.aiAnalysis}
                       </div>
                     </div>
@@ -599,7 +606,7 @@ export function LegalUpdatesPage(): React.ReactElement {
                           <Copy className="w-3 h-3" />
                         </button>
                       </div>
-                      <div className="bg-base-200 rounded-lg p-3 text-sm max-h-48 overflow-y-auto whitespace-pre-wrap">
+                      <div className="bg-base-200 rounded-lg p-4 text-sm max-h-96 overflow-y-auto whitespace-pre-wrap leading-relaxed">
                         {detail.aiRecommendation}
                       </div>
                     </div>
