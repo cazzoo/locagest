@@ -7,6 +7,7 @@ import * as auditService from '../services/audit.ts'
 import * as leaseContractService from '../services/lease-contract.ts'
 import * as leaseService from '../services/leases.ts'
 import { generateLeaseContractPdf } from '../services/pdf-generator.ts'
+import { checkLeaseCompliance, checkRentCompliance } from '../services/rent-control.ts'
 
 function actorFromContext(c: {
   get: (key: string) => unknown
@@ -290,5 +291,40 @@ leaseRoutes.delete('/:id', requireAuth, requireRole('admin', 'manager'), async (
   await leaseService.deleteLease(id)
   return c.json({ ok: true, data: null })
 })
+
+leaseRoutes.get('/:id/rent-control', requireAuth, async (c) => {
+  const id = c.req.param('id')
+  const result = await checkLeaseCompliance(id)
+  if (!result) {
+    return c.json({ ok: false, error: { code: 'NOT_FOUND', message: 'Bail introuvable' } }, 404)
+  }
+  return c.json({ ok: true, data: result })
+})
+
+leaseRoutes.post(
+  '/rent-control/check',
+  requireAuth,
+  zValidator(
+    'json',
+    z.object({
+      postalCode: z.string(),
+      propertyType: z.enum(['apartment', 'house', 'garage', 'parking', 'commercial']),
+      rooms: z.number().int().nullable().optional(),
+      surfaceM2: z.number().nullable().optional(),
+      rentAmountCents: z.number().int(),
+    }),
+  ),
+  async (c) => {
+    const input = c.req.valid('json')
+    const result = checkRentCompliance(
+      input.postalCode,
+      input.propertyType,
+      input.rooms ?? null,
+      input.surfaceM2 ?? null,
+      input.rentAmountCents,
+    )
+    return c.json({ ok: true, data: result })
+  },
+)
 
 export { leaseRoutes }

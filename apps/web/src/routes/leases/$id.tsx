@@ -187,6 +187,8 @@ export function LeaseDetailPage(): React.ReactElement {
 
       <LeaseStats lease={lease} />
 
+      <RentControlAlert leaseId={lease.id} />
+
       <div role="tablist" className="tabs tabs-bordered">
         <button
           type="button"
@@ -267,6 +269,54 @@ function LeaseStats({ lease }: { lease: Lease }): React.ReactElement {
         <div className="stat-title">Jour de paiement</div>
         <div className="stat-value text-base">Le {lease.paymentDay}</div>
         <div className="stat-desc">de chaque mois</div>
+      </div>
+    </div>
+  )
+}
+
+interface RentControlResult {
+  applicable: boolean
+  city: string | null
+  status: 'compliant' | 'at_limit' | 'over_limit' | 'not_applicable'
+  reference: number
+  majoré: number
+  minoré: number
+  rentPerM2: number
+  surfaceM2: number | null
+  message: string
+}
+
+function RentControlAlert({ leaseId }: { leaseId: string }): React.ReactElement | null {
+  const { data } = useQuery({
+    queryKey: ['lease-rent-control', leaseId],
+    queryFn: () => unwrap(api.get<RentControlResult>(`/api/v1/leases/${leaseId}/rent-control`)),
+    staleTime: 60_000,
+  })
+
+  if (!data?.applicable) return null
+
+  const alertClass =
+    data.status === 'over_limit'
+      ? 'alert-error'
+      : data.status === 'at_limit'
+        ? 'alert-warning'
+        : data.status === 'compliant'
+          ? 'alert-success'
+          : 'alert-info'
+
+  return (
+    <div className={`alert ${alertClass}`}>
+      <AlertTriangle className="w-5 h-5 shrink-0" />
+      <div className="flex-1">
+        <p className="font-semibold text-sm">Encadrement des loyers — {data.city}</p>
+        <p className="text-sm">{data.message}</p>
+        {data.status !== 'not_applicable' && data.surfaceM2 && (
+          <div className="text-xs mt-1 grid grid-cols-3 gap-2">
+            <span>Loyer de référence : {data.reference.toFixed(2)} €/m²</span>
+            <span>Loyer majoré : {data.majoré.toFixed(2)} €/m²</span>
+            <span>Loyer minoré : {data.minoré.toFixed(2)} €/m²</span>
+          </div>
+        )}
       </div>
     </div>
   )
