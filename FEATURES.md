@@ -506,6 +506,22 @@ Surfaces properties without an active lease so they don't go unnoticed:
 - **API**: `/api/v1/dashboard/vacant-properties` returns full vacant property list with last rent, days vacant, and lost revenue
 - **Seed data**: Garage Bordeaux — Chartrons (vacant since previous tenant left) for verification
 
+### Compliance Calendar
+Tracks mandatory legal deadlines for property diagnostics and insurances:
+- **Dashboard alert**: "Actions requises" section shows expired/expiring/missing compliance items with counts
+- **Calendar**: Compliance events appear on the dashboard calendar with distinct secondary color and ShieldCheck icon
+- **Categories tracked**: DPE (10yr), gas certificate, electric certificate, amiante (skipped for buildings ≥1997), lead/ERNT, ERP, insurance/PNO
+- **Status computation**: Derived from existing document expiry dates — valid (no expiry or far future), expiring (≤90 days), expired (past), missing (no document uploaded)
+- **API**: `GET /api/v1/dashboard/compliance?months=3` returns per-property item breakdown sorted by urgency
+
+### Rent Control Verification (Encadrement des Loyers)
+Checks rent compliance against legal reference values in controlled zones:
+- **Controlled zones**: Paris (75001-75020), Lyon (69001-69009), Lille, Bordeaux, Montpellier, Grenoble
+- **Reference data**: Embedded loyer de référence / majoré / minoré tables by city, property type (apartment, house, garage, parking, commercial), and room count (T1-T4+)
+- **Lease detail**: Color-coded alert banner showing compliance status — error (over loyer majoré), warning (between reference and majoré), success (under reference), info (surface not set)
+- **Lease create form**: Real-time compliance warning appears below the rent amount field when a property in a controlled zone is selected
+- **API**: `GET /api/v1/leases/:id/rent-control` and `POST /api/v1/leases/rent-control/check` for ad-hoc verification
+
 ### Cross-Page Tab Navigation
 Detail pages aggregate related resources in dedicated tabs, reducing context switching:
 - **Property detail** → Documents tab (lists all documents linked to property with category labels, status badges, expiry dates, and download links) + Finances tab (annual rent income, charges, collection rate, net cashflow with year selector)
@@ -645,7 +661,7 @@ Replaces the previous back-arrow button. Each level is clickable for quick navig
 - Auto-starts dev server (`pnpm dev`) before tests
 - Scripts: `pnpm e2e` (headless), `pnpm e2e:ui` (interactive)
 
-### Test Coverage (138 tests across 8 spec files)
+### Test Coverage (148 tests across 9 spec files)
 - **Authentication** (`e2e/auth.spec.ts`): 8 tests
   - Login form visibility for unauthenticated users
   - Dev quick-login buttons (3 roles: admin, manager, viewer)
