@@ -387,6 +387,7 @@ function CreateLeaseModal({
     register,
     handleSubmit,
     reset,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<LeaseCreateFormInput, unknown, LeaseCreateFormOutput>({
     resolver: zodResolver(leaseCreateSchema),
@@ -411,6 +412,10 @@ function CreateLeaseModal({
   const onSubmit: SubmitHandler<LeaseCreateFormOutput> = (values) => {
     createMutation.mutate(values)
   }
+
+  const watchedPropertyId = watch('propertyId')
+  const watchedRentAmount = watch('rentAmount')
+  const rentControlCheck = useRentControlCheck(watchedPropertyId, watchedRentAmount, properties)
 
   return (
     <dialog ref={modalRef} className="modal">
@@ -551,6 +556,21 @@ function CreateLeaseModal({
               {errors.rentAmount && (
                 <span className="label-text-alt text-error mt-1">{errors.rentAmount.message}</span>
               )}
+              {rentControlCheck && (
+                <div
+                  className={`text-xs mt-1 p-2 rounded ${
+                    rentControlCheck.status === 'over_limit'
+                      ? 'bg-error/10 text-error'
+                      : rentControlCheck.status === 'at_limit'
+                        ? 'bg-warning/10 text-warning'
+                        : rentControlCheck.status === 'compliant'
+                          ? 'bg-success/10 text-success'
+                          : 'bg-info/10 text-info'
+                  }`}
+                >
+                  {rentControlCheck.message}
+                </div>
+              )}
             </div>
 
             <div className="form-control">
@@ -639,4 +659,43 @@ function CreateLeaseModal({
       </form>
     </dialog>
   )
+}
+
+interface RentControlResult {
+  applicable: boolean
+  city: string | null
+  status: 'compliant' | 'at_limit' | 'over_limit' | 'not_applicable'
+  reference: number
+  majoré: number
+  minoré: number
+  rentPerM2: number
+  surfaceM2: number | null
+  message: string
+}
+
+function useRentControlCheck(
+  propertyId: string | undefined,
+  rentAmountCents: number | undefined,
+  properties: Property[],
+): RentControlResult | null {
+  const property = properties.find((p) => p.id === propertyId)
+  const rent = rentAmountCents ?? 0
+
+  const { data } = useQuery({
+    queryKey: ['rent-control-check', propertyId, rent],
+    queryFn: () =>
+      unwrap(
+        api.post<RentControlResult>('/api/v1/leases/rent-control/check', {
+          postalCode: property?.postalCode ?? '',
+          propertyType: property?.type ?? 'apartment',
+          rooms: property?.rooms ?? null,
+          surfaceM2: property?.surfaceM2 ?? null,
+          rentAmountCents: rent,
+        }),
+      ),
+    enabled: Boolean(property && rent > 0),
+    staleTime: 30_000,
+  })
+
+  return data?.applicable ? data : null
 }

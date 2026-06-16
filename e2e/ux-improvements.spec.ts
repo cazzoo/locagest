@@ -137,7 +137,10 @@ test.describe('Quick Actions on Lists (UX #15)', () => {
 
   test('pointer le loyer icon links to /rent filtered by lease', async ({ page }) => {
     await page.goto('/leases')
-    const pointerLink = page.locator('.table tbody tr').first().locator('a[title="Pointer le loyer"]')
+    const pointerLink = page
+      .locator('.table tbody tr')
+      .first()
+      .locator('a[title="Pointer le loyer"]')
     await expect(pointerLink).toHaveAttribute('href', /\/rent\?leaseId=/)
   })
 
@@ -187,7 +190,9 @@ test.describe('Property Rent Status on List', () => {
     }
   })
 
-  test('property list shows rent status badge when payment exists for current month', async ({ page }) => {
+  test('property list shows rent status badge when payment exists for current month', async ({
+    page,
+  }) => {
     await page.goto('/properties')
     const rentBadges = page.locator('a.card .badge', {
       hasText: /^(Loyer en attente|Loyer partiel|Loyer en retard|Loyer payé)$/,
