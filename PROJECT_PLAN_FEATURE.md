@@ -13,7 +13,6 @@ _(none remaining — all implemented)_
 
 ### Low Priority / Nice-to-have
 - **Financial Projections** — Multi-year cash flow forecasting based on active leases, expected IRL increases, planned charge increases. Property-level ROI calculator (acquisition price, annual income, charges, net yield). Yield comparison dashboard across portfolio. Scenario modeling (what if rent increases by X%, what if property vacant for N months)
-- **Keyboard Shortcuts** — Global keyboard shortcuts for navigation, search, common actions
 - **Auto-backup Scheduling** — Scheduled weekly backups with retention policy and auto-purge
 - **Deployment Guide** — Docker setup, deployment instructions, environment configuration guide
 - **Mobile App / PWA** — Progressive Web App with offline support for inventory photo capture
@@ -22,7 +21,6 @@ _(none remaining — all implemented)_
 - **Copropriété Management** — Track copropriété fees, votes, AG decisions, works planning
 - **Energy Performance Tracking** — Monitor DPE evolution, alert on upcoming compliance deadlines (Loi Climat). Track DPE class history, project when property will become unrentable (F/G classes → 2025/2028 Loi Climat deadlines), suggest energy renovation ROI
 - **Guarantor Management** — Dedicated guarantor entity with documents, income verification, Visale integration
-- **Data Import/Export** — Bulk import from spreadsheet, export all data as structured JSON/CSV
 - **Tenant Portal** — Self-service tenant view: view lease, download quittances, submit maintenance requests, upload requested documents, view upcoming rent payments
 
 ## UX & Architecture Improvement Suggestions
@@ -143,6 +141,8 @@ List pages (properties, tenants, leases, owners) should support row-level quick 
 - **Breadcrumb Navigation** — DaisyUI breadcrumbs on all 4 detail pages (property, tenant, lease, owner). Lease detail shows a 3-level breadcrumb (Baux / property / Bail · tenant) with clickable property level for cross-entity navigation
 - **Compliance Calendar** — Mandatory deadline tracking for DPE (10yr), gas certificate, electric certificate, amiante (pre-1997 buildings only), lead/ERNT, insurance. Computes status from existing documents (valid/expiring/expired/missing). Dashboard alert in Actions requises showing expired/expiring/missing counts. New `/api/v1/dashboard/compliance` endpoint with per-property breakdown. Dashboard calendar shows compliance events with distinct "Conformité" type (secondary color). Skips amiante for buildings built 1997+
 - **Rent Control Verification (Encadrement des Loyers)** — For properties in controlled zones (Paris, Lyon, Lille, Bordeaux, Montpellier, Grenoble), checks rent per m² against embedded loyer de référence / majoré / minoré tables by property type and room count. New `/api/v1/leases/:id/rent-control` and `/api/v1/leases/rent-control/check` endpoints. Lease detail page shows color-coded alert banner (error if over loyer majoré, warning if between reference and majoré, success if compliant, info if surface not yet set)
-- **E2E Test Suite** — Playwright tests covering critical user flows: authentication (login/logout/dev quick-login/email form), CRUD for owners/properties/tenants/leases, rent dashboard (stats/filters/pointing/quittance), IRL history & revisions, charges CRUD & filtering, charge régularisation, documents (upload/import IA/filters), inventories (filters/create/detail), reports tabs, tax assistant, bilan comptable, legal updates, settings (AI/backup), user management, role-based access control (viewer restrictions), sidebar thematic grouping, cross-page tabs (documents/payments/inventories/letters), breadcrumbs, vacancy tracking, dashboard action alerts, collapsible sidebar, list quick actions. 138 tests across 8 spec files, runs via `pnpm e2e`
+- **Keyboard Shortcuts** — GitHub-style `g` then letter navigation (g+d dashboard, g+p properties, g+l leases, etc.), `/` to focus search, `?` to show shortcuts help modal with all bindings listed. Ignores key presses when typing in form fields. Wired into Shell component via `useKeyboardShortcuts` hook
+- **Data Export (CSV)** — Export all entity types (properties, tenants, leases, rent payments, charges) as CSV files. New `/api/v1/backup/export/:type` endpoints. Settings page gets "Import / Export" tab with per-entity download buttons. All amounts in euros (converted from internal cents)
+- **E2E Test Suite** — Playwright tests covering critical user flows: authentication, CRUD, rent dashboard, IRL, charges, régularisation, documents, inventories, reports, tax assistant, bilan, legal updates, settings, user management, RBAC, sidebar grouping, cross-page tabs, breadcrumbs, vacancy tracking, dashboard alerts, collapsible sidebar, list quick actions, compliance calendar, rent control, keyboard shortcuts, data export. 148 tests across 9 spec files, runs via `pnpm e2e`
 - **Dark Mode** — Theme toggle (light/dark/system) using DaisyUI themes
 - **Mobile Responsive** — DaisyUI drawer sidebar, responsive grid layout
