@@ -78,7 +78,7 @@ const CHARGE_LABELS: Record<string, string> = {
   other: 'Autre',
 }
 
-type Tab = 'overview' | 'properties' | 'owners' | 'tax' | 'bilan'
+type Tab = 'overview' | 'properties' | 'owners' | 'tax' | 'bilan' | 'projections'
 
 interface BilanOwnerOption {
   id: string
@@ -236,7 +236,7 @@ export function ReportsPage(): React.ReactElement {
       </div>
 
       <div role="tablist" className="tabs tabs-bordered">
-        {(['overview', 'properties', 'owners', 'tax', 'bilan'] as const).map((t) => (
+        {(['overview', 'properties', 'owners', 'tax', 'bilan', 'projections'] as const).map((t) => (
           <button
             key={t}
             type="button"
@@ -249,6 +249,7 @@ export function ReportsPage(): React.ReactElement {
             {t === 'owners' && 'Par propriétaire'}
             {t === 'tax' && 'Fiscalité'}
             {t === 'bilan' && 'Bilan comptable'}
+{t === 'projections' && 'Projections'}
           </button>
         ))}
       </div>
@@ -555,6 +556,8 @@ export function ReportsPage(): React.ReactElement {
               onExpandProperty={setExpandedProperty}
             />
           )}
+
+          {tab === 'projections' && <ProjectionsTab />}
         </>
       )}
     </div>
@@ -960,6 +963,133 @@ function StatCard({
             {description && <div className="text-xs text-base-content/50 mt-1">{description}</div>}
           </div>
           <div className={colorClass}>{icon}</div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+interface ProjectionData {
+  properties: Array<{
+    propertyId: string
+    propertyName: string
+    propertyType: string
+    dpeClass: string | null
+    currentRent: number
+    netIncome: number
+    grossYield: number | null
+    projectedRentYear3: number
+    projectedNetYear3: number
+    scenarioOptimistic: number
+    scenarioPessimistic: number
+  }>
+  portfolioTotals: {
+    currentAnnualRent: number
+    currentAnnualNet: number
+    projectedAnnualNet3Y: number
+    averageGrossYield: number | null
+    totalVacancyRisk: number
+  }
+  irlAssumption: number
+}
+
+function ProjectionsTab(): React.ReactElement {
+  const { data, isLoading } = useQuery({
+    queryKey: ['projections'],
+    queryFn: () => unwrap(api.get<ProjectionData>('/api/v1/reports/projections')),
+  })
+
+  if (isLoading) {
+    return (
+      <div className="flex justify-center py-16">
+        <span className="loading loading-spinner loading-lg text-primary" />
+      </div>
+    )
+  }
+
+  if (!data) {
+    return <div className="alert alert-error">Erreur lors du chargement des projections.</div>
+  }
+
+  const d = data.portfolioTotals
+  const irlPct = (data.irlAssumption * 100).toFixed(2)
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="card bg-base-100 border border-base-300">
+          <div className="card-body p-4">
+            <p className="text-xs text-base-content/60">Revenu annuel actuel</p>
+            <p className="text-xl font-bold text-primary">{formatCurrency(d.currentAnnualRent)}</p>
+            <p className="text-xs text-base-content/50">Net : {formatCurrency(d.currentAnnualNet)}</p>
+          </div>
+        </div>
+        <div className="card bg-base-100 border border-base-300">
+          <div className="card-body p-4">
+            <p className="text-xs text-base-content/60">Projection net à 3 ans</p>
+            <p className="text-xl font-bold text-success">{formatCurrency(d.projectedAnnualNet3Y)}</p>
+            <p className="text-xs text-base-content/50">IRL estimé : +{irlPct}%/an</p>
+          </div>
+        </div>
+        <div className="card bg-base-100 border border-base-300">
+          <div className="card-body p-4">
+            <p className="text-xs text-base-content/60">Rendement brut moyen</p>
+            <p className="text-xl font-bold text-secondary">
+              {d.averageGrossYield !== null ? `${d.averageGrossYield.toFixed(2)}%` : '—'}
+            </p>
+          </div>
+        </div>
+        <div className="card bg-base-100 border border-base-300">
+          <div className="card-body p-4">
+            <p className="text-xs text-base-content/60">Risque vacance</p>
+            <p className="text-xl font-bold text-warning">{d.totalVacancyRisk} mois</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="card bg-base-100 border border-base-300">
+        <div className="card-body">
+          <h2 className="card-title text-base">Projections par propriété</h2>
+          <div className="overflow-x-auto">
+            <table className="table table-sm">
+              <thead>
+                <tr>
+                  <th>Propriété</th>
+                  <th className="text-right">Loyer annuel</th>
+                  <th className="text-right">Net actuel</th>
+                  <th className="text-right">Rendement</th>
+                  <th className="text-right">Projection 3 ans</th>
+                  <th className="text-right">Scénario opt.</th>
+                  <th className="text-right">Scénario pess.</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.properties.map((p) => (
+                  <tr key={p.propertyId}>
+                    <td>
+                      <Link to={`/properties/${p.propertyId}`} className="link link-hover font-medium">
+                        {p.propertyName}
+                      </Link>
+                    </td>
+                    <td className="text-right font-mono">{formatCurrency(p.currentRent)}</td>
+                    <td className="text-right font-mono">{formatCurrency(p.netIncome)}</td>
+                    <td className="text-right font-mono">
+                      {p.grossYield !== null ? `${p.grossYield.toFixed(1)}%` : '—'}
+                    </td>
+                    <td className="text-right font-mono text-success">
+                      {formatCurrency(p.projectedNetYear3)}
+                    </td>
+                    <td className="text-right font-mono text-success">
+                      {formatCurrency(p.scenarioOptimistic)}
+                    </td>
+                    <td className="text-right font-mono text-error">
+                      {formatCurrency(p.scenarioPessimistic)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     </div>

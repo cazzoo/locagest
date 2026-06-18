@@ -2,6 +2,7 @@ import { zValidator } from '@hono/zod-validator'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { requireAuth } from '../middleware/auth.ts'
+import * as projections from '../services/projections.ts'
 import * as reports from '../services/reports.ts'
 
 const reportsRoutes = new Hono()
@@ -75,6 +76,13 @@ reportsRoutes.get(
     })
   },
 )
+
+reportsRoutes.get('/projections', requireAuth, async (c) => {
+  const irlRate = c.req.query('irlRate') ? Number(c.req.query('irlRate')) : undefined
+  const chargeGrowth = c.req.query('chargeGrowth') ? Number(c.req.query('chargeGrowth')) : undefined
+  const data = await projections.getPortfolioProjection(irlRate, chargeGrowth)
+  return c.json({ ok: true, data })
+})
 
 reportsRoutes.get('/years', requireAuth, async (c) => {
   const data = await reports.getAvailableYears()
