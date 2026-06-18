@@ -5,6 +5,7 @@ import { requireAuth } from '../middleware/auth.ts'
 import * as calendarService from '../services/calendar.ts'
 import * as complianceService from '../services/compliance.ts'
 import * as dashboardService from '../services/dashboard.ts'
+import * as energyService from '../services/energy.ts'
 
 const dashboardRoutes = new Hono()
 
@@ -15,6 +16,11 @@ dashboardRoutes.get('/', requireAuth, async (c) => {
 
 dashboardRoutes.get('/vacant-properties', requireAuth, async (c) => {
   const data = await dashboardService.getVacantProperties()
+  return c.json({ ok: true, data })
+})
+
+dashboardRoutes.get('/energy', requireAuth, async (c) => {
+  const data = await energyService.getEnergySummary()
   return c.json({ ok: true, data })
 })
 

@@ -221,6 +221,8 @@ export function HomePage(): React.ReactElement {
         complianceMissing={d.complianceMissing}
       />
 
+      <EnergyAlertSection />
+
       <CalendarSection />
       <RecentActivitySection />
     </div>
@@ -826,6 +828,50 @@ function RecentActivitySection(): React.ReactElement {
           </div>
         )}
       </div>
+    </div>
+  )
+}
+
+interface EnergyData {
+  total: number
+  compliant: number
+  atRisk: number
+  critical: number
+  unknown: number
+  properties: Array<{
+    propertyName: string
+    dpeClass: string | null
+    status: string
+    loiClimatDeadline: string | null
+    monthsUntilDeadline: number | null
+  }>
+}
+
+function EnergyAlertSection(): React.ReactElement {
+  const { data } = useQuery<EnergyData>({
+    queryKey: ['energy-summary'],
+    queryFn: () => unwrap(api.get<EnergyData>('/api/v1/dashboard/energy')),
+    staleTime: 60_000,
+  })
+
+  if (!data || data.critical === 0) return null
+
+  const criticalProps = data.properties.filter((p) => p.status === 'critical')
+
+  return (
+    <div className="alert alert-error">
+      <AlertTriangle className="w-5 h-5 shrink-0" />
+      <div className="flex-1">
+        <p className="font-semibold text-sm">
+          Performance énergétique — {data.critical} bien(s) critique(s) (DPE F/G)
+        </p>
+        <p className="text-xs">
+          {criticalProps.map((p) => p.propertyName).join(', ')} — interdiction de location à venir (Loi Climat)
+        </p>
+      </div>
+      <Link to="/properties" className="btn btn-sm btn-ghost">
+        Voir
+      </Link>
     </div>
   )
 }
