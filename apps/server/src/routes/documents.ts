@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { requireAuth, requireRole } from '../middleware/auth.ts'
 import * as auditService from '../services/audit.ts'
 import * as docService from '../services/documents.ts'
+import * as ocrService from '../services/ocr.ts'
 
 const documentRoutes = new Hono()
 
@@ -20,6 +21,15 @@ documentRoutes.get('/checklist/:tenantId', requireAuth, async (c) => {
   const tenantId = c.req.param('tenantId')
   const checklist = await docService.getRequiredDocumentsChecklist(tenantId)
   return c.json({ ok: true, data: checklist })
+})
+
+documentRoutes.get('/search-text', requireAuth, async (c) => {
+  const q = c.req.query('q') ?? ''
+  if (q.trim().length < 2) {
+    return c.json({ ok: true, data: [] })
+  }
+  const results = await ocrService.searchTextContent(q.trim())
+  return c.json({ ok: true, data: results })
 })
 
 documentRoutes.get('/:id', requireAuth, async (c) => {
@@ -200,5 +210,24 @@ documentRoutes.delete('/:id', requireAuth, requireRole('admin', 'manager'), asyn
   await docService.deleteDocument(id)
   return c.json({ ok: true, data: null })
 })
+
+documentRoutes.post('/:id/ocr', requireAuth, requireRole('admin', 'manager'), async (c) => {
+  const id = c.req.param('id')
+  const result = await ocrService.extractTextFromDocument(id)
+  return c.json({ ok: true, data: result })
+})
+
+documentRoutes.put(
+  '/:id/text',
+  requireAuth,
+  requireRole('admin', 'manager'),
+  zValidator('json', z.object({ text: z.string().max(50000) })),
+  async (c) => {
+    const id = c.req.param('id')
+    const { text } = c.req.valid('json')
+    await ocrService.updateTextContent(id, text)
+    return c.json({ ok: true, data: { updated: true } })
+  },
+)
 
 export { documentRoutes }

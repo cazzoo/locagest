@@ -351,6 +351,7 @@ export const documents = sqliteTable(
     requestedAt: integer('requested_at', { mode: 'timestamp' }),
     receivedAt: integer('received_at', { mode: 'timestamp' }),
     notes: text('notes'),
+    textContent: text('text_content'),
     createdAt: integer('created_at', { mode: 'timestamp' })
       .notNull()
       .$defaultFn(() => new Date()),

@@ -22,6 +22,7 @@ import {
   FileText,
   Plus,
   RefreshCw,
+  ScanText,
   Send,
   Trash2,
   Upload,
@@ -547,7 +548,10 @@ function DocumentListContent({
                     <DocumentExpiryCell value={doc.expiryDate} />
                   </td>
                   <td className="text-right">
-                    <DeleteDocumentButton documentId={doc.id} />
+                    <div className="flex gap-1 justify-end">
+                      <OcrButton documentId={doc.id} />
+                      <DeleteDocumentButton documentId={doc.id} />
+                    </div>
                   </td>
                 </tr>
               )
@@ -2325,5 +2329,45 @@ function ExtractedResourceCard({
         </div>
       </div>
     </div>
+  )
+}
+
+function OcrButton({ documentId }: { documentId: string }): React.ReactElement {
+  const queryClient = useQueryClient()
+  const [done, setDone] = useState(false)
+
+  const ocrMutation = useMutation({
+    mutationFn: () =>
+      unwrap(api.post<{ text: string; error: string | null }>(`/api/v1/documents/${documentId}/ocr`)),
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: ['documents'] })
+      if (result.error) {
+        window.alert(`OCR : ${result.error}`)
+      } else {
+        setDone(true)
+        setTimeout(() => setDone(false), 3000)
+      }
+    },
+    onError: (err: unknown) => {
+      window.alert(err instanceof Error ? err.message : 'Erreur OCR')
+    },
+  })
+
+  return (
+    <button
+      type="button"
+      className="btn btn-ghost btn-sm btn-square"
+      title="Extraire le texte (OCR)"
+      onClick={() => ocrMutation.mutate()}
+      disabled={ocrMutation.isPending}
+    >
+      {ocrMutation.isPending ? (
+        <span className="loading loading-spinner loading-xs" />
+      ) : done ? (
+        <Check className="w-4 h-4 text-success" />
+      ) : (
+        <ScanText className="w-4 h-4" />
+      )}
+    </button>
   )
 }
